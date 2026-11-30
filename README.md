@@ -68,8 +68,7 @@ npx vercel dev
 Shared family gift lists. Each list (one per person + occasion) holds gift ideas
 with product links. Family members open it with a passphrase, enter their name,
 and tap **Dibs** to claim a gift, then **Mark bought** once it's ordered, so no
-one doubles up. **Surprise mode** hides who claimed what on that device (for
-when the kids look). Same sync model as Shopper: optimistic updates, 5s polling,
+one doubles up. Same sync model as Shopper: optimistic updates, 5s polling,
 data in two Redis hashes (`dibs:lists`, `dibs:items`).
 
 ### One-time setup

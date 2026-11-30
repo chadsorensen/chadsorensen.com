@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { hostOf, sameName, type DibsItem, type DibsList } from '../../shared/dibs'
-import { getActiveList, getSurprise, setActiveList, setSurprise } from './api'
+import { getActiveList, setActiveList } from './api'
 import { useDibs } from './useDibs'
 
 /* ---------- Toast ---------- */
@@ -33,11 +33,6 @@ const {
   lock,
 } = useDibs(say)
 
-/* ---------- Surprise mode (per device) ---------- */
-
-const surprise = ref(getSurprise())
-watch(surprise, (on) => setSurprise(on))
-
 /* ---------- Active list ---------- */
 
 const lists = computed(() => state.value.lists)
@@ -64,27 +59,27 @@ const counts = computed(() => ({
 /* ---------- Filters + search ---------- */
 
 type Filter = 'open' | 'taken' | 'all'
-const filterLabels: Record<Filter, string> = { open: 'Up for grabs', taken: 'Called', all: 'The whole haul' }
+const filterLabels: Record<Filter, string> = { open: 'Up for grabs', taken: 'Claimed', all: 'All' }
 const filter = ref<Filter>('open')
 const query = ref('')
 
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
-  const rank = (i: DibsItem) => (surprise.value ? 0 : { open: 0, claimed: 1, bought: 2 }[i.status])
+  const rank = (i: DibsItem) => ({ open: 0, claimed: 1, bought: 2 })[i.status]
   return all.value
     .filter((i) => {
-      if (!surprise.value && filter.value === 'open' && i.status !== 'open') return false
-      if (!surprise.value && filter.value === 'taken' && i.status === 'open') return false
+      if (filter.value === 'open' && i.status !== 'open') return false
+      if (filter.value === 'taken' && i.status === 'open') return false
       return !q || `${i.title} ${i.note} ${i.store}`.toLowerCase().includes(q)
     })
     .sort((a, b) => rank(a) - rank(b) || Number(b.top) - Number(a.top) || a.createdAt - b.createdAt)
 })
 
 const emptyMessage = computed(() => {
-  if (!all.value.length) return 'Nothing here yet. Drop in the first want, with a link to where it lives.'
+  if (!all.value.length) return 'Nothing on this list yet.'
   if (query.value) return 'Nothing matches that search.'
-  if (filter.value === 'open') return 'Every last thing is called. Nice work, elves.'
-  if (filter.value === 'taken') return 'No dibs yet. Somebody’s gotta go first.'
+  if (filter.value === 'open') return 'Everything’s been claimed.'
+  if (filter.value === 'taken') return 'Nothing claimed yet.'
   return ''
 })
 
@@ -106,16 +101,14 @@ function countdown(date: string): string {
 const isSearchLink = (url: string) => url.startsWith('https://www.google.com/search')
 const storeLabel = (item: DibsItem) => item.store || (item.url && !isSearchLink(item.url) ? hostOf(item.url) : '')
 const mine = (item: DibsItem) => sameName(item.by, me.value)
-const shownStatus = (item: DibsItem) => (surprise.value ? 'open' : item.status)
 const who = (item: DibsItem) => (mine(item) ? 'you' : item.by ?? 'someone')
 
 const pct = (n: number) => (all.value.length ? `${(n / all.value.length) * 100}%` : '0%')
 
 const subtitle = computed(() => {
-  if (sync.value === 'locked') return 'Call it. Wrap it. Act surprised.'
+  if (sync.value === 'locked') return 'Family gift lists'
   const open = state.value.items.filter((i) => i.status === 'open').length
-  if (surprise.value) return `${state.value.items.length} wants on the lists`
-  return `${open} ${open === 1 ? 'gift' : 'gifts'} still up for grabs`
+  return `${open} ${open === 1 ? 'gift' : 'gifts'} up for grabs`
 })
 
 const statusLabel = computed(
@@ -208,7 +201,7 @@ function destroy() {
 const sheetTitle = computed(() => {
   const s = sheet.value
   if (!s) return ''
-  if (s.kind === 'item') return s.item ? 'Edit this want' : 'Add a want'
+  if (s.kind === 'item') return s.item ? 'Edit gift' : 'Add a gift'
   if (s.kind === 'list') return s.list ? 'List settings' : 'New list'
   return 'Who’s calling dibs?'
 })
@@ -224,7 +217,7 @@ const deleteLabel = computed(() => {
 })
 
 async function callDibs(item: DibsItem) {
-  if (await claim(item)) say('Dibs locked in. Hit “Got it” once it’s ordered.')
+  if (await claim(item)) say('Dibs! Mark it bought once it’s ordered.')
 }
 </script>
 
@@ -232,11 +225,7 @@ async function callDibs(item: DibsItem) {
   <div class="wrap">
     <header class="masthead">
       <div class="masthead__row">
-        <h1><span class="h1__family">The Sorensen</span> Dibs<span class="h1__bang">!</span></h1>
-        <label v-if="sync !== 'locked'" class="surprise" title="Hides who called what, on this device only">
-          <input v-model="surprise" type="checkbox" />
-          <span>Spoiler shield</span>
-        </label>
+        <h1><span class="h1__family">Sorensen</span> Dibs<span class="h1__bang">!</span></h1>
       </div>
       <p class="subtitle">{{ subtitle }}</p>
       <p v-if="sync !== 'locked'" class="status" :class="`status--${sync}`" role="status">
@@ -251,13 +240,13 @@ async function callDibs(item: DibsItem) {
       <!-- Locked -->
       <form v-if="sync === 'locked'" class="unlock" @submit.prevent="submitUnlock">
         <label for="name">Your name</label>
-        <input id="name" v-model="nameInput" autocomplete="given-name" placeholder="Grandma, Uncle Dan, Santa…" maxlength="40" />
+        <input id="name" v-model="nameInput" autocomplete="given-name" placeholder="e.g. Grandma" maxlength="40" />
         <label for="passphrase">Family passphrase</label>
         <input id="passphrase" v-model="passphrase" type="password" autocomplete="current-password" enterkeyhint="go" />
         <p v-if="wrongPassphrase" class="unlock__error" role="alert">
           That passphrase didn't match. Check it and try again.
         </p>
-        <button type="submit" class="btn btn--red">Let me in</button>
+        <button type="submit" class="btn btn--red">Open</button>
       </form>
 
       <template v-else>
@@ -276,9 +265,9 @@ async function callDibs(item: DibsItem) {
         </nav>
 
         <section v-if="!active" class="empty">
-          <h2>Nobody’s wishing yet</h2>
-          <p>Start a list for each kid and occasion, like “Isla – Christmas”.</p>
-          <button type="button" class="btn btn--red" @click="open({ kind: 'list' })">Start the first list</button>
+          <h2>No lists yet</h2>
+          <p>Make one for each person and occasion, like “Isla – Christmas”.</p>
+          <button type="button" class="btn btn--red" @click="open({ kind: 'list' })">New list</button>
         </section>
 
         <section v-else class="sheetpaper">
@@ -288,69 +277,64 @@ async function callDibs(item: DibsItem) {
               <p v-if="active.date" class="when">{{ countdown(active.date) }}</p>
             </div>
             <div class="listhead__actions">
-              <button type="button" class="btn btn--red" @click="open({ kind: 'item' })">+ Add a want</button>
+              <button type="button" class="btn btn--red" @click="open({ kind: 'item' })">+ Add gift</button>
               <button type="button" class="btn btn--ghost" aria-label="List settings" @click="open({ kind: 'list', list: active })">
                 Settings
               </button>
             </div>
           </div>
 
-          <div v-if="!surprise && all.length" class="meter">
+          <div v-if="all.length" class="meter">
             <div class="meter__bar" aria-hidden="true">
               <i class="meter__bought" :style="{ width: pct(counts.bought) }" />
               <i class="meter__claimed" :style="{ width: pct(counts.claimed) }" />
             </div>
-            <span>{{ counts.bought }} in the bag · {{ counts.claimed }} called · {{ counts.open }} up for grabs</span>
+            <span>{{ counts.bought }} bought · {{ counts.claimed }} claimed · {{ counts.open }} open</span>
           </div>
-          <p v-if="surprise" class="notice">Spoiler shield is up. Who called what is hidden on this device.</p>
 
           <div class="tools">
-            <template v-if="!surprise">
-              <button
-                v-for="(label, key) in filterLabels"
-                :key="key"
-                type="button"
-                class="chip"
-                :aria-pressed="filter === key"
-                @click="filter = key"
-              >
-                {{ label }}
-              </button>
-            </template>
+            <button
+              v-for="(label, key) in filterLabels"
+              :key="key"
+              type="button"
+              class="chip"
+              :aria-pressed="filter === key"
+              @click="filter = key"
+            >
+              {{ label }}
+            </button>
             <input v-model="query" class="search" type="search" placeholder="Search" aria-label="Search this list" />
           </div>
 
           <p v-if="!visible.length" class="empty-line">{{ emptyMessage }}</p>
 
           <ul class="tags">
-            <li v-for="item in visible" :key="item.id" class="tag" :class="`tag--${shownStatus(item)}`">
+            <li v-for="item in visible" :key="item.id" class="tag" :class="`tag--${item.status}`">
               <h3>
                 {{ item.title }}
-                <span v-if="item.top" class="tag__top">Really, really wants</span>
+                <span v-if="item.top" class="tag__top">Top pick</span>
               </h3>
               <p v-if="item.price || storeLabel(item)" class="tag__meta">
                 <b v-if="item.price">{{ item.price }}</b><span v-if="item.price && storeLabel(item)"> · </span>{{ storeLabel(item) }}
               </p>
               <p v-if="item.note" class="tag__note">{{ item.note }}</p>
-              <p v-if="shownStatus(item) === 'claimed'" class="tag__ribbon">Called by {{ who(item) }}</p>
-              <p v-if="shownStatus(item) === 'bought'" class="tag__ribbon">✓ In the bag · {{ who(item) }}</p>
+              <p v-if="item.status === 'claimed'" class="tag__ribbon">Dibs: {{ who(item) }}</p>
+              <p v-if="item.status === 'bought'" class="tag__ribbon">✓ Bought by {{ who(item) }}</p>
 
               <div class="tag__actions">
                 <a v-if="item.url" class="btn btn--paper" :href="item.url" target="_blank" rel="noopener noreferrer">
                   {{ isSearchLink(item.url) ? 'Find it ↗' : 'View item ↗' }}
                 </a>
-                <template v-if="!surprise">
-                  <button v-if="item.status === 'open'" type="button" class="btn btn--red" @click="callDibs(item)">
-                    Dibs!
+                <button v-if="item.status === 'open'" type="button" class="btn btn--red" @click="callDibs(item)">
+                  Dibs!
+                </button>
+                <template v-else-if="mine(item)">
+                  <button v-if="item.status === 'claimed'" type="button" class="btn btn--gold" @click="markBought(item)">
+                    Mark bought
                   </button>
-                  <template v-else-if="mine(item)">
-                    <button v-if="item.status === 'claimed'" type="button" class="btn btn--gold" @click="markBought(item)">
-                      Got it
-                    </button>
-                    <button type="button" class="btn btn--ghost" @click="release(item)">
-                      {{ item.status === 'bought' ? 'Undo' : 'Let it go' }}
-                    </button>
-                  </template>
+                  <button type="button" class="btn btn--ghost" @click="release(item)">
+                    {{ item.status === 'bought' ? 'Undo' : 'Release' }}
+                  </button>
                 </template>
               </div>
               <button type="button" class="tag__edit" :aria-label="`Edit ${item.title}`" @click="open({ kind: 'item', item })">
@@ -361,7 +345,6 @@ async function callDibs(item: DibsItem) {
         </section>
 
         <p class="foot">
-          Spoiler shield only hides things on this device.
           <button type="button" class="linkish" @click="lock">Sign out</button>
         </p>
       </template>
@@ -373,14 +356,14 @@ async function callDibs(item: DibsItem) {
         <h2>{{ sheetTitle }}</h2>
 
         <template v-if="sheet.kind === 'item'">
-          <label>What is it?<input v-model="form.title" required maxlength="200" placeholder="The thing they won’t stop talking about" /></label>
+          <label>What is it?<input v-model="form.title" required maxlength="200" placeholder="e.g. Owala water bottle" /></label>
           <label>
             Link to the product
             <input v-model="form.url" inputmode="url" autocomplete="off" placeholder="Paste a link from any store" />
           </label>
           <label>Price (optional)<input v-model="form.price" maxlength="30" placeholder="$39.99" /></label>
           <label>Notes — size, color, alternatives<textarea v-model="form.note" maxlength="500" rows="3" /></label>
-          <label class="check"><input v-model="form.top" type="checkbox" /> Really, really wants this one</label>
+          <label class="check"><input v-model="form.top" type="checkbox" /> Top pick</label>
         </template>
 
         <template v-else-if="sheet.kind === 'list'">
@@ -576,48 +559,10 @@ h1 {
   font-weight: 600;
 }
 
-.surprise {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: #f6f1e6;
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-}
 
-.surprise input {
-  appearance: none;
-  width: 44px;
-  height: 26px;
-  margin: 0;
-  border-radius: 13px;
-  background: #ffffff33;
-  position: relative;
-  cursor: pointer;
-  transition: background 0.2s;
-}
 
-.surprise input::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.2s;
-}
 
-.surprise input:checked {
-  background: var(--red);
-}
 
-.surprise input:checked::after {
-  transform: translateX(18px);
-}
 
 .pad {
   max-width: 1100px;
@@ -812,13 +757,6 @@ h2 {
   white-space: nowrap;
 }
 
-.notice {
-  margin: 16px 0 0;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--red-soft);
-  font-size: 15px;
-}
 
 .tools {
   display: flex;

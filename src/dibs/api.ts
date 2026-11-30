@@ -3,7 +3,6 @@ import type { DibsMutation, DibsState } from '../../shared/dibs'
 const PASSPHRASE_KEY = 'dibs:passphrase'
 const NAME_KEY = 'dibs:name'
 const CACHE_KEY = 'dibs:state'
-const SURPRISE_KEY = 'dibs:surprise'
 const ACTIVE_KEY = 'dibs:list'
 
 export class UnauthorizedError extends Error {}
@@ -38,8 +37,6 @@ export const getPassphrase = () => read(PASSPHRASE_KEY)
 export const setPassphrase = (value: string | null) => write(PASSPHRASE_KEY, value)
 export const getName = () => read(NAME_KEY) ?? ''
 export const setName = (value: string) => write(NAME_KEY, value || null)
-export const getSurprise = () => read(SURPRISE_KEY) === '1'
-export const setSurprise = (on: boolean) => write(SURPRISE_KEY, on ? '1' : null)
 export const getActiveList = () => read(ACTIVE_KEY)
 export const setActiveList = (id: string | null) => write(ACTIVE_KEY, id)
 
