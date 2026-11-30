@@ -20,3 +20,4 @@ npm-debug.log*
 
 # Dibs starter data (kids' wishlists; keep out of the repo)
 scripts/dibs-seed.json
+.env*
