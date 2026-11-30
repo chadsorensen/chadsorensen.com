@@ -109,10 +109,11 @@ export function useDibs(onError: (message: string) => void) {
 
   /* ---------- Items ---------- */
 
-  function addItem(listId: string, fields: Required<ItemFields>) {
+  function addItem(listId: string, fields: Required<ItemFields>): string {
     const id = crypto.randomUUID()
     const item: DibsItem = { id, listId, ...fields, status: 'open', by: null, createdAt: Date.now() }
     void mutate({ op: 'addItem', id, listId, ...fields }, (s) => ({ ...s, items: [...s.items, item] }))
+    return id
   }
 
   function updateItem(id: string, fields: ItemFields) {
@@ -131,6 +132,9 @@ export function useDibs(onError: (message: string) => void) {
 
   const release = (item: DibsItem) =>
     mutate({ op: 'release', id: item.id, by: me.value }, mapItem(item.id, (i) => ({ ...i, status: 'open', by: null })))
+
+  const unbuy = (item: DibsItem) =>
+    mutate({ op: 'unbuy', id: item.id, by: me.value }, mapItem(item.id, (i) => ({ ...i, status: 'claimed' })))
 
   /* ---------- Session ---------- */
 
@@ -186,6 +190,7 @@ export function useDibs(onError: (message: string) => void) {
     claim,
     markBought,
     release,
+    unbuy,
     unlock,
     rename,
     lock,

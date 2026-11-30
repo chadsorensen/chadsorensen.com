@@ -28,6 +28,7 @@ const {
   claim,
   markBought,
   release,
+  unbuy,
   unlock,
   rename,
   lock,
@@ -46,6 +47,9 @@ function pickList(id: string) {
   activeId.value = id
   filter.value = 'open'
   query.value = ''
+  void nextTick(() =>
+    document.querySelector('.tab[aria-current="page"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }),
+  )
 }
 
 const listItems = (id: string) => state.value.items.filter((i) => i.listId === id)
@@ -63,16 +67,26 @@ const filterLabels: Record<Filter, string> = { open: 'Up for grabs', taken: 'Cla
 const filter = ref<Filter>('open')
 const query = ref('')
 
+/*
+ * Gifts you just acted on stay put (same spot, same filter) until you switch
+ * filter or list. Otherwise a claimed card vanishes under your finger and the
+ * next one slides into its place, which makes accidental double-claims easy.
+ */
+const sticky = ref(new Set<string>())
+const keep = (id: string) => (sticky.value = new Set(sticky.value).add(id))
+watch([filter, activeId], () => (sticky.value = new Set()))
+
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
-  const rank = (i: DibsItem) => ({ open: 0, claimed: 1, bought: 2 })[i.status]
   return all.value
     .filter((i) => {
-      if (filter.value === 'open' && i.status !== 'open') return false
-      if (filter.value === 'taken' && i.status === 'open') return false
-      return !q || `${i.title} ${i.note} ${i.store}`.toLowerCase().includes(q)
+      if (q && !`${i.title} ${i.note} ${i.store}`.toLowerCase().includes(q)) return false
+      if (sticky.value.has(i.id)) return true
+      if (filter.value === 'open') return i.status === 'open'
+      if (filter.value === 'taken') return i.status !== 'open'
+      return true
     })
-    .sort((a, b) => rank(a) - rank(b) || Number(b.top) - Number(a.top) || a.createdAt - b.createdAt)
+    .sort((a, b) => Number(b.top) - Number(a.top) || a.createdAt - b.createdAt)
 })
 
 const emptyMessage = computed(() => {
@@ -153,11 +167,19 @@ async function open(next: Sheet) {
     date: list?.date ?? '',
   }
   sheet.value = next
-  await nextTick()
-  document.querySelector<HTMLInputElement>('.sheet input')?.focus()
+  toast.value = ''
+  // Only jump into typing for brand-new things; editing shouldn't pop the keyboard.
+  const isNew = (next.kind === 'item' && !next.item) || (next.kind === 'list' && !next.list)
+  if (isNew) {
+    await nextTick()
+    document.querySelector<HTMLInputElement>('.sheet input')?.focus()
+  }
 }
 
 const close = () => (sheet.value = null)
+
+// Keep the page behind a sheet from scrolling.
+watch(sheet, (s) => document.documentElement.classList.toggle('sheet-open', !!s))
 
 function save() {
   const s = sheet.value
@@ -171,7 +193,7 @@ function save() {
       updateItem(s.item.id, { ...fields, store })
       say('Saved')
     } else {
-      addItem(active.value.id, { ...fields, store: '' })
+      keep(addItem(active.value.id, { ...fields, store: '' }))
       say('Added')
     }
   } else if (s.kind === 'list') {
@@ -217,8 +239,22 @@ const deleteLabel = computed(() => {
   return 'Delete'
 })
 
-async function callDibs(item: DibsItem) {
-  if (await claim(item)) say('Dibs! Mark it bought once it’s ordered.')
+/*
+ * One handler for Dibs! / Mark bought / Release / Undo. Ignores a second tap on
+ * the same gift within a moment, since the next button appears right where the
+ * last one was and a double-tap would otherwise fire both.
+ */
+const lastTap = new Map<string, number>()
+async function act(kind: 'claim' | 'bought' | 'release' | 'unbuy', item: DibsItem) {
+  const now = Date.now()
+  if (now - (lastTap.get(item.id) ?? 0) < 700) return
+  lastTap.set(item.id, now)
+  keep(item.id)
+  if (kind === 'claim') {
+    if (await claim(item)) say('Dibs! Mark it bought once it’s ordered.')
+  } else if (kind === 'bought') void markBought(item)
+  else if (kind === 'release') void release(item)
+  else void unbuy(item)
 }
 </script>
 
@@ -326,14 +362,18 @@ async function callDibs(item: DibsItem) {
                 <a v-if="item.url" class="btn btn--paper" :href="item.url" target="_blank" rel="noopener noreferrer">
                   {{ isSearchLink(item.url) ? 'Find it ↗' : 'View item ↗' }}
                 </a>
-                <button v-if="item.status === 'open'" type="button" class="btn btn--red" @click="callDibs(item)">
+                <button v-if="item.status === 'open'" type="button" class="btn btn--red" @click="act('claim', item)">
                   Dibs!
                 </button>
                 <template v-else-if="mine(item)">
-                  <button v-if="item.status === 'claimed'" type="button" class="btn btn--gold" @click="markBought(item)">
+                  <button v-if="item.status === 'claimed'" type="button" class="btn btn--gold" @click="act('bought', item)">
                     Mark bought
                   </button>
-                  <button type="button" class="btn btn--ghost" @click="release(item)">
+                  <button
+                    type="button"
+                    class="btn btn--ghost"
+                    @click="act(item.status === 'bought' ? 'unbuy' : 'release', item)"
+                  >
                     {{ item.status === 'bought' ? 'Undo' : 'Release' }}
                   </button>
                 </template>
@@ -392,7 +432,7 @@ async function callDibs(item: DibsItem) {
       </form>
     </div>
 
-    <p v-if="toast" class="toast" role="status">{{ toast }}</p>
+    <p v-if="toast && !sheet" class="toast" role="status">{{ toast }}</p>
   </div>
 </template>
 
@@ -457,6 +497,16 @@ textarea {
 
 button {
   cursor: pointer;
+  touch-action: manipulation;
+}
+
+html.sheet-open,
+html.sheet-open body {
+  overflow: hidden;
+}
+
+a,
+button {
   touch-action: manipulation;
 }
 
@@ -641,10 +691,16 @@ textarea {
 .tabs {
   display: flex;
   gap: 6px;
-  margin: 24px 0 0;
-  padding-bottom: 2px;
+  /* Bleed to the screen edges so long tab rows scroll instead of clipping. */
+  margin: 24px -20px 0;
+  padding: 0 20px 2px;
+  scroll-padding-inline: 20px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tab {
@@ -911,8 +967,10 @@ h2 {
   font-size: 17px;
 }
 
-.tag__edit:hover {
-  background: var(--bg);
+@media (hover: hover) {
+  .tag__edit:hover {
+    background: var(--bg);
+  }
 }
 
 .foot {
@@ -935,6 +993,7 @@ h2 {
 .scrim {
   position: fixed;
   inset: 0;
+  overscroll-behavior: contain;
   z-index: 10;
   display: grid;
   place-items: end center;
@@ -949,6 +1008,7 @@ h2 {
 }
 
 .sheet {
+  overscroll-behavior: contain;
   display: grid;
   gap: 12px;
   width: min(500px, 100%);

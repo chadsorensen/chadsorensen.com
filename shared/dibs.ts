@@ -47,7 +47,7 @@ export type DibsMutation =
   | ({ op: 'addItem'; id: string; listId: string } & ItemFields)
   | ({ op: 'updateItem'; id: string } & ItemFields)
   | { op: 'removeItem'; id: string }
-  | { op: 'claim' | 'bought' | 'release'; id: string; by: string }
+  | { op: 'claim' | 'bought' | 'release' | 'unbuy'; id: string; by: string }
 
 export const MAX_LISTS = 50
 export const MAX_ITEMS = 1000

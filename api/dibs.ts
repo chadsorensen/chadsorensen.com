@@ -168,7 +168,8 @@ async function apply(m: DibsMutation): Promise<Response | null> {
 
     case 'claim':
     case 'bought':
-    case 'release': {
+    case 'release':
+    case 'unbuy': {
       const by = cleanName(m.by)
       if (!by) return json({ error: 'Tell us your name first' }, 400)
 
@@ -188,7 +189,13 @@ async function apply(m: DibsMutation): Promise<Response | null> {
         } else {
           if (current.status === 'open') return null
           if (!sameName(current.by, by)) return json({ error: `Only ${current.by ?? 'whoever claimed it'} can change that` }, 403)
-          next = m.op === 'bought' ? { ...current, status: 'bought' } : { ...current, status: 'open', by: null }
+          if (m.op === 'unbuy' && current.status !== 'bought') return null
+          next =
+            m.op === 'bought'
+              ? { ...current, status: 'bought' }
+              : m.op === 'unbuy'
+                ? { ...current, status: 'claimed' }
+                : { ...current, status: 'open', by: null }
         }
         await redis().hset(ITEMS, { [m.id]: next })
         return null
