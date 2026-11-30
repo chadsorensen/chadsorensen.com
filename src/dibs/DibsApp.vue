@@ -101,6 +101,7 @@ function countdown(date: string): string {
 const isSearchLink = (url: string) => url.startsWith('https://www.google.com/search')
 const storeLabel = (item: DibsItem) => item.store || (item.url && !isSearchLink(item.url) ? hostOf(item.url) : '')
 const mine = (item: DibsItem) => sameName(item.by, me.value)
+const initial = (item: DibsItem) => (item.by ?? '?').trim().charAt(0).toUpperCase()
 const who = (item: DibsItem) => (mine(item) ? 'you' : item.by ?? 'someone')
 
 const pct = (n: number) => (all.value.length ? `${(n / all.value.length) * 100}%` : '0%')
@@ -225,7 +226,7 @@ async function callDibs(item: DibsItem) {
   <div class="wrap">
     <header class="masthead">
       <div class="masthead__row">
-        <h1><span class="h1__family">Sorensen</span> Dibs<span class="h1__bang">!</span></h1>
+        <h1>Dibs<span class="h1__bang">!</span></h1>
       </div>
       <p class="subtitle">{{ subtitle }}</p>
       <p v-if="sync !== 'locked'" class="status" :class="`status--${sync}`" role="status">
@@ -240,7 +241,7 @@ async function callDibs(item: DibsItem) {
       <!-- Locked -->
       <form v-if="sync === 'locked'" class="unlock" @submit.prevent="submitUnlock">
         <label for="name">Your name</label>
-        <input id="name" v-model="nameInput" autocomplete="given-name" placeholder="e.g. Grandma" maxlength="40" />
+        <input id="name" v-model="nameInput" autocomplete="given-name" maxlength="40" />
         <label for="passphrase">Family passphrase</label>
         <input id="passphrase" v-model="passphrase" type="password" autocomplete="current-password" enterkeyhint="go" />
         <p v-if="wrongPassphrase" class="unlock__error" role="alert">
@@ -318,8 +319,8 @@ async function callDibs(item: DibsItem) {
                 <b v-if="item.price">{{ item.price }}</b><span v-if="item.price && storeLabel(item)"> · </span>{{ storeLabel(item) }}
               </p>
               <p v-if="item.note" class="tag__note">{{ item.note }}</p>
-              <p v-if="item.status === 'claimed'" class="tag__ribbon">Dibs: {{ who(item) }}</p>
-              <p v-if="item.status === 'bought'" class="tag__ribbon">✓ Bought by {{ who(item) }}</p>
+              <p v-if="item.status === 'claimed'" class="tag__ribbon"><span class="who" aria-hidden="true">{{ initial(item) }}</span>Dibs: {{ who(item) }}</p>
+              <p v-if="item.status === 'bought'" class="tag__ribbon"><span class="who" aria-hidden="true">✓</span>Bought by {{ who(item) }}</p>
 
               <div class="tag__actions">
                 <a v-if="item.url" class="btn btn--paper" :href="item.url" target="_blank" rel="noopener noreferrer">
@@ -356,18 +357,18 @@ async function callDibs(item: DibsItem) {
         <h2>{{ sheetTitle }}</h2>
 
         <template v-if="sheet.kind === 'item'">
-          <label>What is it?<input v-model="form.title" required maxlength="200" placeholder="e.g. Owala water bottle" /></label>
+          <label>What is it?<input v-model="form.title" required maxlength="200" /></label>
           <label>
             Link to the product
             <input v-model="form.url" inputmode="url" autocomplete="off" placeholder="Paste a link from any store" />
           </label>
-          <label>Price (optional)<input v-model="form.price" maxlength="30" placeholder="$39.99" /></label>
+          <label>Price (optional)<input v-model="form.price" maxlength="30" /></label>
           <label>Notes — size, color, alternatives<textarea v-model="form.note" maxlength="500" rows="3" /></label>
           <label class="check"><input v-model="form.top" type="checkbox" /> Top pick</label>
         </template>
 
         <template v-else-if="sheet.kind === 'list'">
-          <label>Name<input v-model="form.name" required maxlength="200" placeholder="Lou – Birthday" /></label>
+          <label>Name<input v-model="form.name" required maxlength="200" /></label>
           <label>Date (optional, shows a countdown)<input v-model="form.date" type="date" /></label>
         </template>
 
@@ -396,37 +397,33 @@ async function callDibs(item: DibsItem) {
 </template>
 
 <style>
+/* Clean and quiet: warm off-white, plain cards, one coral pop for "Dibs!". */
 :root {
-  --pine: #1f4d3a;
-  --pine-deep: #173b2c;
-  --stripe: #245a44;
-  --paper: #fffdf8;
-  --paper-soft: #f4efe4;
-  --ink: #1d2420;
-  --muted: #66706a;
-  --line: #e4ddcf;
-  --red: #d6283f;
-  --red-ink: #b01d32;
-  --red-soft: #fbe6e9;
-  --gold: #c9971c;
-  --gold-soft: #fbf1d6;
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --ink: #1d1e1b;
+  --muted: #6c6e67;
+  --line: #e5e2da;
+  --pop: #e0533a;
+  --pop-soft: #fcebe6;
+  --pop-ink: #b83a24;
+  --done: #2f7a55;
+  --done-soft: #e5f1ea;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --pine: #0f2a20;
-    --pine-deep: #0b2018;
-    --stripe: #133426;
-    --paper: #1b211e;
-    --paper-soft: #222a26;
-    --ink: #eef2ee;
-    --muted: #a3afa8;
-    --line: #2e3833;
-    --red-ink: #ff7a8b;
-    --red-soft: #3a1a20;
-    --gold: #e6b742;
-    --gold-soft: #2e2814;
+    --bg: #131412;
+    --surface: #1c1d1a;
+    --ink: #edece7;
+    --muted: #9c9d96;
+    --line: #2c2d29;
+    --pop: #f0654b;
+    --pop-soft: #3a211c;
+    --pop-ink: #ff9a85;
+    --done: #55c08a;
+    --done-soft: #1d2e24;
   }
 }
 
@@ -438,15 +435,15 @@ async function callDibs(item: DibsItem) {
 }
 
 html {
-  background: var(--pine);
+  background: var(--bg);
 }
 
 body {
   margin: 0;
   color: var(--ink);
   font-family: 'Bricolage Grotesque', system-ui, sans-serif;
-  font-size: 17px;
-  line-height: 1.4;
+  font-size: 16px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -464,64 +461,47 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--gold);
+  outline: 2px solid var(--pop);
   outline-offset: 2px;
 }
 </style>
 
 <style scoped>
-/* Wrapping paper: diagonal pinstripes on pine. */
 .wrap {
   min-height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px)
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 32px)
     env(safe-area-inset-left);
-  background-image: repeating-linear-gradient(135deg, transparent 0 22px, var(--stripe) 22px 26px);
+}
+
+.masthead,
+.pad {
+  max-width: 960px;
+  margin: 0 auto;
+  padding-inline: 20px;
 }
 
 .masthead {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 28px 18px 8px;
-  color: #f6f1e6;
-}
-
-.masthead__row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  padding-top: 36px;
+  padding-bottom: 4px;
 }
 
 h1 {
   margin: 0;
-  font-size: clamp(56px, 17vw, 84px);
+  font-size: clamp(36px, 9vw, 48px);
   font-weight: 800;
-  font-stretch: 75%;
-  line-height: 0.9;
+  line-height: 1;
   letter-spacing: -0.02em;
 }
 
-.h1__family {
-  display: block;
-  font-size: 0.32em;
-  font-weight: 700;
-  font-stretch: 90%;
-  letter-spacing: 0;
-  color: #f2c65a;
-}
 
 .h1__bang {
-  display: inline-block;
-  color: var(--red);
-  transform: rotate(12deg) translateY(-0.02em);
-  margin-left: 0.02em;
-  text-shadow: 0.04em 0.04em 0 #0000002e;
+  color: var(--pop);
 }
 
 .subtitle {
-  margin: 8px 0 0;
-  font-weight: 600;
-  font-size: 19px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 17px;
 }
 
 .status {
@@ -529,45 +509,36 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font-size: 14px;
-  color: #cfe0d6;
+  color: var(--muted);
 }
 
 .status__dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #6fd39a;
+  background: var(--done);
 }
 
 .status--syncing .status__dot {
-  background: #f2c65a;
+  background: #d4a531;
 }
 
 .status--offline .status__dot {
-  background: var(--red);
+  background: var(--pop);
 }
 
 .status__me {
   border: 0;
-  background: #ffffff1f;
-  color: #f6f1e6;
-  border-radius: 999px;
-  padding: 4px 10px;
+  background: none;
+  color: var(--ink);
+  padding: 2px 0;
   font-size: 14px;
   font-weight: 600;
-}
-
-
-
-
-
-
-.pad {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 12px;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
 }
 
 /* ---------- Unlock ---------- */
@@ -575,21 +546,27 @@ h1 {
 .unlock {
   display: grid;
   gap: 8px;
-  max-width: 420px;
-  margin: 24px auto 0;
+  max-width: 400px;
+  margin-top: 28px;
   padding: 24px;
-  background: var(--paper);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
 }
 
 .unlock label {
-  font-weight: 700;
   margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.unlock .btn {
+  margin-top: 10px;
 }
 
 .unlock__error {
   margin: 0;
-  color: var(--red-ink);
+  color: var(--pop-ink);
   font-size: 15px;
 }
 
@@ -602,7 +579,7 @@ textarea {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--paper);
+  background: var(--bg);
   font-size: 16px;
 }
 
@@ -615,89 +592,99 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 12px;
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   font-weight: 700;
   font-size: 15px;
   text-decoration: none;
   white-space: nowrap;
+  transition: transform 0.12s ease;
+}
+
+.btn:active {
+  transform: scale(0.97);
 }
 
 .btn--red {
-  background: var(--red);
+  background: var(--pop);
   color: #fff;
 }
 
 .btn--gold {
-  background: var(--gold);
-  color: #1d1600;
+  background: var(--done);
+  color: #fff;
 }
 
 .btn--paper {
-  background: var(--paper-soft);
+  background: var(--bg);
   color: var(--ink);
+  border-color: var(--line);
 }
 
 .btn--ghost {
   background: transparent;
-  border: 1px solid var(--line);
+  border-color: var(--line);
   color: var(--ink);
 }
 
 .btn--danger {
   background: transparent;
-  color: var(--red-ink);
+  color: var(--pop-ink);
   margin-right: auto;
   padding-inline: 4px;
 }
 
-/* ---------- Tabs ---------- */
+/* ---------- Lists (tabs) ---------- */
 
 .tabs {
   display: flex;
   gap: 6px;
-  margin-top: 18px;
+  margin: 24px 0 0;
+  padding-bottom: 2px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .tab {
   flex: none;
-  min-height: 46px;
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 14px 14px 0 0;
-  background: #ffffff1c;
-  color: #e9f1ec;
-  font-weight: 700;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 15px;
 }
 
 .tab[aria-current='page'] {
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
 }
 
 .tab--add {
   background: transparent;
-  border: 1px dashed #ffffff66;
-  border-bottom: 0;
+  border-style: dashed;
+  color: var(--muted);
 }
-
-/* ---------- The list ---------- */
 
 .sheetpaper,
 .empty {
-  background: var(--paper);
-  border-radius: 0 18px 18px 18px;
-  padding: clamp(16px, 3vw, 28px);
+  margin-top: 28px;
 }
 
 .empty {
+  padding: 40px 24px;
+  border: 1px dashed var(--line);
   border-radius: 18px;
-  margin-top: 12px;
   text-align: center;
+  color: var(--muted);
+}
+
+.empty h2 {
+  color: var(--ink);
 }
 
 .listhead {
@@ -710,16 +697,15 @@ textarea {
 
 h2 {
   margin: 0;
-  font-size: clamp(28px, 6vw, 40px);
+  font-size: clamp(26px, 5vw, 32px);
   font-weight: 800;
-  font-stretch: 85%;
-  line-height: 1;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 
 .when {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-weight: 500;
 }
 
 .listhead__actions {
@@ -731,7 +717,7 @@ h2 {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 18px;
   font-size: 14px;
   color: var(--muted);
 }
@@ -739,66 +725,70 @@ h2 {
 .meter__bar {
   flex: 1;
   display: flex;
-  height: 10px;
-  border-radius: 5px;
-  background: var(--paper-soft);
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
   overflow: hidden;
 }
 
 .meter__bought {
-  background: var(--gold);
+  background: var(--done);
 }
 
 .meter__claimed {
-  background: var(--red);
+  background: var(--pop);
 }
 
 .meter span {
   white-space: nowrap;
 }
 
-
 .tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 18px 0;
+  align-items: center;
+  gap: 4px;
+  margin: 18px 0 16px;
 }
 
 .chip {
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
   border-radius: 999px;
-  background: var(--paper);
-  font-weight: 700;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
   font-size: 15px;
 }
 
 .chip[aria-pressed='true'] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 .search {
   flex: 1 1 160px;
-  max-width: 280px;
+  max-width: 260px;
   margin-left: auto;
+  min-height: 40px !important;
+  border-radius: 999px !important;
+  background: var(--surface) !important;
 }
 
 .empty-line {
   color: var(--muted);
   text-align: center;
-  padding: 24px 0;
+  padding: 32px 0;
 }
 
-/* ---------- Gift tags ---------- */
+/* ---------- Gift cards ---------- */
 
 .tags {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -809,58 +799,49 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 16px 16px 14px 32px;
+  padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 6px 18px 18px 6px;
-  background: var(--paper);
-  box-shadow: 0 1px 2px #0000000f;
-}
-
-/* The punched hole */
-.tag::before {
-  content: '';
-  position: absolute;
-  left: 11px;
-  top: 21px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 2px solid var(--line);
-  background: var(--pine);
+  border-radius: 16px;
+  background: var(--surface);
 }
 
 .tag--claimed {
-  border-color: color-mix(in srgb, var(--red) 45%, var(--line));
+  border-color: color-mix(in srgb, var(--pop) 35%, var(--line));
 }
 
 .tag--bought {
-  background: var(--gold-soft);
+  background: transparent;
+}
+
+.tag--bought h3,
+.tag--bought .tag__meta,
+.tag--bought .tag__note {
+  color: var(--muted);
 }
 
 .tag--bought h3 {
-  color: var(--muted);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
 }
 
 .tag h3 {
   margin: 0;
-  padding-right: 40px;
-  font-size: 19px;
+  padding-right: 36px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .tag__top {
   display: inline-block;
   margin-left: 4px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--red-soft);
-  color: var(--red-ink);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--pop-soft);
+  color: var(--pop-ink);
   font-size: 12px;
   font-weight: 700;
-  vertical-align: middle;
+  vertical-align: 2px;
   white-space: nowrap;
 }
 
@@ -879,20 +860,34 @@ h2 {
 }
 
 .tag__ribbon {
-  align-self: flex-start;
-  margin: 2px 0 0;
-  padding: 5px 10px;
-  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
   font-size: 14px;
-  font-weight: 700;
-  background: var(--red-soft);
-  color: var(--red-ink);
+  font-weight: 600;
+  color: var(--pop-ink);
 }
 
 .tag--bought .tag__ribbon {
-  background: transparent;
-  color: var(--gold);
-  padding-left: 0;
+  color: var(--done);
+}
+
+/* A little avatar bubble with the claimer's initial. */
+.who {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--pop);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tag--bought .who {
+  background: var(--done);
 }
 
 .tag__actions {
@@ -900,35 +895,39 @@ h2 {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: auto;
-  padding-top: 6px;
+  padding-top: 10px;
 }
 
 .tag__edit {
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
-  font-size: 19px;
+  font-size: 17px;
+}
+
+.tag__edit:hover {
+  background: var(--bg);
 }
 
 .foot {
-  margin: 18px 4px 0;
-  color: #cfe0d6;
+  margin: 28px 0 0;
+  color: var(--muted);
   font-size: 14px;
 }
 
 .linkish {
   border: 0;
   background: none;
-  color: #f6f1e6;
+  color: var(--muted);
   text-decoration: underline;
   font-size: 14px;
-  padding: 4px;
+  padding: 4px 0;
 }
 
 /* ---------- Sheet ---------- */
@@ -940,7 +939,7 @@ h2 {
   display: grid;
   place-items: end center;
   padding: 12px;
-  background: #0009;
+  background: #0007;
 }
 
 @media (min-width: 600px) {
@@ -952,19 +951,23 @@ h2 {
 .sheet {
   display: grid;
   gap: 12px;
-  width: min(520px, 100%);
+  width: min(500px, 100%);
   max-height: calc(100dvh - 24px);
   overflow: auto;
   padding: 22px;
   border-radius: 20px;
-  background: var(--paper);
+  background: var(--surface);
+}
+
+.sheet h2 {
+  font-size: 24px;
 }
 
 .sheet label {
   display: grid;
   gap: 6px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sheet .check {
@@ -978,6 +981,7 @@ h2 {
 .sheet .check input {
   width: 20px;
   height: 20px;
+  accent-color: var(--pop);
 }
 
 .hint {
@@ -991,6 +995,7 @@ h2 {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  padding-top: 4px;
 }
 
 .toast {
@@ -1002,9 +1007,9 @@ h2 {
   margin: 0;
   padding: 12px 18px;
   transform: translateX(-50%);
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--ink);
-  color: var(--paper);
+  color: var(--bg);
   font-weight: 600;
 }
 
@@ -1021,6 +1026,7 @@ h2 {
     max-width: none;
     margin-left: 0;
     flex-basis: 100%;
+    margin-top: 6px;
   }
 
   .listhead__actions {
