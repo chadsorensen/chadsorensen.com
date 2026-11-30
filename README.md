@@ -22,6 +22,11 @@ api/shopper.ts             Vercel function backing /shopper (Upstash Redis)
 shared/shopper.ts          types + validation shared by the API and the page
 shopper/index.html         /shopper entry (second Vite page)
 src/shopper/               Shopper app: ShopperApp.vue, useShopperList.ts, api.ts
+api/dibs.ts                Vercel function backing /dibs (Upstash Redis)
+shared/dibs.ts             types + validation shared by the API and the page
+dibs/index.html            /dibs entry (third Vite page)
+src/dibs/                  Dibs app: DibsApp.vue, useDibs.ts, api.ts
+scripts/seed-dibs.mjs      one-time import of starter lists (data file is gitignored)
 src/
   App.vue                  page layout
   components/              one component per section + SiteNav
@@ -57,6 +62,23 @@ npx vercel link
 npx vercel env pull .env.local
 npx vercel dev
 ```
+
+## Dibs (/dibs)
+
+Shared family gift lists. Each list (one per person + occasion) holds gift ideas
+with product links. Family members open it with a passphrase, enter their name,
+and tap **Dibs** to claim a gift, then **Mark bought** once it's ordered, so no
+one doubles up. **Surprise mode** hides who claimed what on that device (for
+when the kids look). Same sync model as Shopper: optimistic updates, 5s polling,
+data in two Redis hashes (`dibs:lists`, `dibs:items`).
+
+### One-time setup
+
+1. Uses the same Upstash Redis store as Shopper (no new storage needed).
+2. **Settings → Environment Variables**: add `DIBS_PASSPHRASE` (Production + Preview).
+3. Redeploy.
+4. Optional, load the starter lists:
+   `npx vercel env pull .env.local && node --env-file=.env.local scripts/seed-dibs.mjs`
 
 ## Deployment
 

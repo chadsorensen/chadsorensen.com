@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         main: page('./index.html'),
         shopper: page('./shopper/index.html'),
+        dibs: page('./dibs/index.html'),
       },
     },
   },

@@ -17,3 +17,6 @@ npm-debug.log*
 .idea
 .vscode
 *.sw?
+
+# Dibs starter data (kids' wishlists; keep out of the repo)
+scripts/dibs-seed.json
