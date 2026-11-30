@@ -99,6 +99,20 @@ const emptyMessage = computed(() => {
 
 /* ---------- Display helpers ---------- */
 
+// Photos that fail to load (expired, hotlink-blocked) just disappear.
+const broken = ref(new Set<string>())
+const hideImage = (id: string) => (broken.value = new Set(broken.value).add(id))
+const photo = (item: DibsItem) => (item.image && !broken.value.has(item.id) ? item.image : '')
+
+/** What the edit sheet previews: a pasted link, else the item's current photo. */
+const sheetPhoto = computed(() => {
+  const s = sheet.value
+  if (s?.kind !== 'item') return ''
+  const typed = form.value.image.trim()
+  if (/^https:\/\/\S+$/i.test(typed)) return typed
+  return s.item && !typed ? photo(s.item) : ''
+})
+
 function countdown(date: string): string {
   if (!date) return ''
   const target = new Date(`${date}T00:00:00`)
@@ -150,7 +164,7 @@ type Sheet =
 const sheet = ref<Sheet | null>(null)
 const confirmDelete = ref(false)
 
-const form = ref({ title: '', url: '', store: '', price: '', note: '', top: false, name: '', date: '' })
+const form = ref({ title: '', url: '', store: '', price: '', note: '', top: false, image: '', name: '', date: '' })
 
 async function open(next: Sheet) {
   confirmDelete.value = false
@@ -158,6 +172,8 @@ async function open(next: Sheet) {
   const list = next.kind === 'list' ? next.list : undefined
   form.value = {
     title: item?.title ?? '',
+    // Only a hand-pasted photo shows in the field; auto-found ones stay automatic.
+    image: item?.imageManual ? (item.image ?? '') : '',
     url: item?.url ?? '',
     store: item?.store ?? '',
     price: item?.price ?? '',
@@ -187,7 +203,7 @@ function save() {
   const f = form.value
   if (s.kind === 'item') {
     if (!f.title.trim() || !active.value) return
-    const fields = { title: f.title, url: f.url, price: f.price, note: f.note, top: f.top }
+    const fields = { title: f.title, url: f.url, price: f.price, note: f.note, top: f.top, image: f.image.trim() }
     if (s.item) {
       const store = f.url.trim() !== s.item.url ? '' : f.store
       updateItem(s.item.id, { ...fields, store })
@@ -346,7 +362,17 @@ async function act(kind: 'claim' | 'bought' | 'release' | 'unbuy', item: DibsIte
           <p v-if="!visible.length" class="empty-line">{{ emptyMessage }}</p>
 
           <ul class="tags">
-            <li v-for="item in visible" :key="item.id" class="tag" :class="`tag--${item.status}`">
+            <li v-for="item in visible" :key="item.id" class="tag" :class="[`tag--${item.status}`, { 'tag--photo': photo(item) }]">
+              <div v-if="photo(item)" class="tag__img">
+                <img
+                  :src="photo(item)"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  referrerpolicy="no-referrer"
+                  @error="hideImage(item.id)"
+                />
+              </div>
               <h3>
                 {{ item.title }}
                 <span v-if="item.top" class="tag__top">Top pick</span>
@@ -402,6 +428,17 @@ async function act(kind: 'claim' | 'bought' | 'release' | 'unbuy', item: DibsIte
             Link to the product
             <input v-model="form.url" inputmode="url" autocomplete="off" placeholder="Paste a link from any store" />
           </label>
+          <label>
+            Photo link (optional)
+            <input v-model="form.image" inputmode="url" autocomplete="off" />
+          </label>
+          <div class="photo-field">
+            <img v-if="sheetPhoto" :src="sheetPhoto" alt="" referrerpolicy="no-referrer" />
+            <p class="hint">
+              Leave blank to pull it from the product link. If no photo shows up, long-press the photo on the
+              store's site, tap Copy Image Address, and paste it here.
+            </p>
+          </div>
           <label>Price (optional)<input v-model="form.price" maxlength="30" /></label>
           <label>Notes — size, color, alternatives<textarea v-model="form.note" maxlength="500" rows="3" /></label>
           <label class="check"><input v-model="form.top" type="checkbox" /> Top pick</label>
@@ -952,6 +989,47 @@ h2 {
   gap: 8px;
   margin-top: auto;
   padding-top: 10px;
+}
+
+.tag__img {
+  display: grid;
+  place-items: center;
+  height: 168px;
+  margin: -6px -6px 6px;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.tag__img img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.tag--bought .tag__img {
+  opacity: 0.55;
+}
+
+.tag--photo .tag__edit {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}
+
+.photo-field {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: -4px;
+}
+
+.photo-field img {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  object-fit: contain;
 }
 
 .tag__edit {

@@ -16,6 +16,7 @@ import {
   type DibsState,
   type ItemFields,
 } from '../shared/dibs.js'
+import { findProductImage } from './_preview.js'
 
 /**
  * Shared family gift lists for /dibs.
@@ -80,6 +81,11 @@ function itemFields(input: ItemFields): Partial<DibsItem> | string {
     }
   }
   if (input.top !== undefined) out.top = Boolean(input.top)
+  if (input.image !== undefined) {
+    const image = cleanUrl(input.image)
+    if (image === null) return "That image link doesn't look right"
+    out.image = image
+  }
   return out
 }
 
@@ -142,6 +148,8 @@ async function apply(m: DibsMutation): Promise<Response | null> {
         price: fields.price ?? '',
         note: fields.note ?? '',
         top: fields.top ?? false,
+        image: fields.image || (fields.url ? await findProductImage(fields.url) : ''),
+        imageManual: Boolean(fields.image),
         status: 'open',
         by: null,
         createdAt: Date.now(),
@@ -157,7 +165,23 @@ async function apply(m: DibsMutation): Promise<Response | null> {
       if (typeof fields === 'string') return json({ error: fields }, 400)
       // A new link means the old store label no longer applies.
       if (fields.url !== undefined && fields.url !== current.url && m.store === undefined) fields.store = ''
-      await redis().hset(ITEMS, { [m.id]: { ...current, ...fields } })
+
+      const next: DibsItem = { ...current, ...fields }
+      const urlChanged = fields.url !== undefined && fields.url !== current.url
+      if (fields.image) {
+        // Pasted by hand: always wins, never auto-replaced.
+        next.imageManual = true
+      } else if (fields.image === '' && current.imageManual) {
+        // Hand-pasted photo cleared: go back to finding one automatically.
+        next.imageManual = false
+        next.image = next.url ? await findProductImage(next.url) : ''
+      } else if (!current.imageManual && (urlChanged || !current.image)) {
+        next.imageManual = false
+        next.image = next.url ? await findProductImage(next.url) : ''
+      } else {
+        next.image = current.image ?? ''
+      }
+      await redis().hset(ITEMS, { [m.id]: next })
       return null
     }
 

@@ -20,6 +20,10 @@ export interface DibsItem {
   price: string
   note: string
   top: boolean
+  /** https product photo, or '' / missing */
+  image?: string
+  /** true when someone pasted the photo by hand (never auto-replaced) */
+  imageManual?: boolean
   status: DibsStatus
   /** Name of whoever called dibs, or null */
   by: string | null
@@ -38,6 +42,8 @@ export interface ItemFields {
   price?: string
   note?: string
   top?: boolean
+  /** A photo link pasted by hand; '' means "find one automatically" */
+  image?: string
 }
 
 export type DibsMutation =

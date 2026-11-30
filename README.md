@@ -27,6 +27,8 @@ shared/dibs.ts             types + validation shared by the API and the page
 dibs/index.html            /dibs entry (third Vite page)
 src/dibs/                  Dibs app: DibsApp.vue, useDibs.ts, api.ts
 scripts/seed-dibs.mjs      one-time import of starter lists (data file is gitignored)
+api/_preview.ts            finds a product photo from a gift link (og:image / JSON-LD)
+scripts/fill-dibs-images.mjs  backfills photos for gifts that don't have one
 src/
   App.vue                  page layout
   components/              one component per section + SiteNav
@@ -70,6 +72,13 @@ with product links. Family members open it with a passphrase, enter their name,
 and tap **Dibs** to claim a gift, then **Mark bought** once it's ordered, so no
 one doubles up. Same sync model as Shopper: optimistic updates, 5s polling,
 data in two Redis hashes (`dibs:lists`, `dibs:items`).
+
+Product photos: when a gift is added or its link changes, the API tries to
+read the store's preview image. Big retailers (Amazon, Walmart, URBN) often
+block server requests, so anyone can paste a photo link by hand in the edit
+form; hand-pasted photos are never replaced automatically. To backfill photos
+from your own machine (home connections get blocked less):
+`node --env-file=.env.seed scripts/fill-dibs-images.mjs` (Node 23.6+).
 
 ### One-time setup
 

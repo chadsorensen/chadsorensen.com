@@ -117,7 +117,15 @@ export function useDibs(onError: (message: string) => void) {
   }
 
   function updateItem(id: string, fields: ItemFields) {
-    void mutate({ op: 'updateItem', id, ...fields }, mapItem(id, (item) => ({ ...item, ...fields })))
+    void mutate(
+      { op: 'updateItem', id, ...fields },
+      mapItem(id, (item) => ({
+        ...item,
+        ...fields,
+        // Keep the current photo on screen until the server says otherwise.
+        image: fields.image || item.image,
+      })),
+    )
   }
 
   function removeItem(id: string) {
