@@ -24,6 +24,7 @@
       <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M12 7v5.3l3.4 2.2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
       <symbol id="i-bpin" viewBox="0 0 20 48"><path d="M10 1c3 0 4.4 2.4 4.4 5.5 0 3-1.6 5-1.6 7.5 0 3 5.2 8.5 5.2 17.5S14.6 47 10 47 2 40.5 2 31.5 7.2 17 7.2 14c0-2.5-1.6-4.5-1.6-7.5C5.6 3.4 7 1 10 1z"/></symbol>
       <symbol id="i-people" viewBox="0 0 32 24"><circle cx="16" cy="6.5" r="4.3"/><path d="M7.8 23c0-5.4 3.6-9.3 8.2-9.3s8.2 3.9 8.2 9.3z"/><circle cx="6.6" cy="8.6" r="3.3"/><path d="M0 23c0-4.3 2.6-7.3 6.2-7.3 1.3 0 2.4.4 3.4 1-1.5 1.8-2.4 3.8-2.6 6.3z"/><circle cx="25.4" cy="8.6" r="3.3"/><path d="M32 23c0-4.3-2.6-7.3-6.2-7.3-1.3 0-2.4.4-3.4 1 1.5 1.8 2.4 3.8 2.6 6.3z"/></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4.2L15.6 5.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.8 7l3.2 3.2" stroke="currentColor" stroke-width="2"/></symbol>
       <symbol id="swash" viewBox="0 0 300 16" preserveAspectRatio="none"><path d="M2 12C70 6 170 3 298 2c-90 4-180 9-240 13-24 1.5-44 .6-56-3z" fill="currentColor"/></symbol>
       <symbol id="tenpin" viewBox="0 0 60 150">
         <defs>
@@ -102,6 +103,7 @@
           <span class="tally-rule" aria-hidden="true"></span>
           <span><svg class="tally-icon" viewBox="0 0 32 24" aria-hidden="true"><use href="#i-people"/></svg><b id="signup-count">0</b> <em id="signup-label">sign-ups</em></span>
         </p>
+        <p class="rsvp-note">RSVP early so I can get a head count and reserve lanes. As always, bowling is on me, shoes are on you!</p>
 
         <form id="signup-form" class="signup" autocomplete="off" novalidate>
           <p id="edit-banner" class="edit-banner" hidden>Editing <b id="edit-name"></b><button type="button" id="cancel-edit" class="link-btn">Cancel</button></p>
@@ -130,6 +132,7 @@
           <thead><tr><th scope="col" class="c-num">#</th><th scope="col" class="c-name">Name(s)</th><th scope="col" class="c-party">Party size</th></tr></thead>
           <tbody id="roster-body"></tbody>
         </table>
+        <p class="roster-hint" id="roster-hint" hidden>Tap your name to change or remove it.</p>
       </div>
     </section>
 

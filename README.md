@@ -98,7 +98,7 @@ text, CSS and inline SVG.
 Guests enter name(s) and party size. No passphrase. Sign-ups live in one Redis
 hash (`bowlathon:2026:signups`) keyed by the lowercased name, so signing up again
 with the same name updates that party's size. Entries saved from a browser get an
-Edit button there (rename, change size, or remove after a confirm dialog). Abuse guards: honeypot field,
+Edit pill there; any name in the list can be tapped to rename, change size, or remove (after a confirm dialog). Abuse guards: honeypot field,
 15 posts per IP per 10 minutes, 400-row cap. The page polls every 20s.
 
 - `api/bowlathon.ts`: Vercel function (`GET` list; `POST { names, party, from? }` saves/renames, `POST { op: 'remove', names }` removes)

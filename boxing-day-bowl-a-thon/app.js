@@ -93,22 +93,33 @@
         const k = key(s.names);
         if (k === highlightKey) tr.classList.add("is-new");
         if (editing && k === key(editing)) tr.classList.add("is-editing");
-        name.append(s.names);
+        tr.classList.add("is-filled");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "name-btn";
+        btn.setAttribute("aria-label", `Change or remove ${s.names}`);
+        const nm = document.createElement("span");
+        nm.className = "nm";
+        nm.textContent = s.names;
+        btn.append(nm);
         if (mine.has(k)) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "row-edit";
-          btn.textContent = "Edit";
-          btn.setAttribute("aria-label", `Edit ${s.names}`);
-          btn.addEventListener("click", () => startEdit(s));
-          name.append(btn);
+          const pill = document.createElement("span");
+          pill.className = "pill";
+          pill.textContent = "Edit";
+          btn.append(pill);
+        } else {
+          btn.insertAdjacentHTML("beforeend", '<svg class="pencil" aria-hidden="true"><use href="#i-pencil"/></svg>');
         }
+        name.append(btn);
+        // The whole row is a tap target on phones; the button keeps it keyboard-friendly.
+        tr.addEventListener("click", () => startEdit(s));
         party.textContent = s.party;
       }
       tr.append(num, name, party);
       frag.append(tr);
     }
     body.replaceChildren(frag);
+    $("roster-hint").hidden = signups.length === 0;
     syncForm();
   }
 
