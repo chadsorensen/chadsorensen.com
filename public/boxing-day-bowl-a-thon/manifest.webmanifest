@@ -1,0 +1,13 @@
+{
+  "name": "Boxing Day Bowl-a-thon",
+  "short_name": "Bowl-a-thon",
+  "start_url": "/boxing-day-bowl-a-thon/",
+  "scope": "/boxing-day-bowl-a-thon/",
+  "display": "standalone",
+  "background_color": "#174749",
+  "theme_color": "#174749",
+  "icons": [
+    { "src": "/boxing-day-bowl-a-thon/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/boxing-day-bowl-a-thon/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
