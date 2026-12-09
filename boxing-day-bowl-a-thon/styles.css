@@ -214,15 +214,16 @@ body {
   font-family: var(--serif); font-style: italic; font-weight: 600;
   font-size: clamp(15px, 1.8vw, 18px);
 }
+.stepper { height: clamp(40px, 4.6vw, 46px); }
 #names, .stepper {
-  height: clamp(40px, 4.6vw, 46px);
   border: 2px solid var(--ink);
   border-radius: 6px;
   background: rgba(255,250,232,.55);
 }
 #names {
-  width: 100%; padding: 0 .7em;
-  font: 700 clamp(20px, 2.6vw, 26px)/1 var(--hand); color: var(--ink);
+  display: block; width: 100%; padding: .3em .7em; resize: none; overflow: hidden;
+  min-height: clamp(40px, 4.6vw, 46px); height: auto;
+  font: 700 clamp(20px, 2.6vw, 26px)/1.15 var(--hand); color: var(--ink);
 }
 #names::placeholder { color: rgba(21,57,60,.38); }
 #names:focus, .stepper:focus-within { outline: 3px solid rgba(184,58,40,.45); outline-offset: 1px; background: rgba(255,252,240,.9); }
@@ -279,7 +280,7 @@ body {
   padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
   font: inherit; color: inherit;
 }
-.name-btn .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-btn .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.1; padding: .3em 0; }
 .name-btn .pencil { width: 16px; height: 16px; flex: none; color: rgba(21,57,60,.4); }
 .name-btn .pill {
   flex: none; border: 1.5px solid rgba(21,57,60,.45); border-radius: 999px; background: rgba(255,250,232,.5);
@@ -316,7 +317,7 @@ body {
 
 .roster {
   width: 100%; margin-top: .6em;
-  border-collapse: collapse;
+  border-collapse: collapse; table-layout: fixed;
   border: 2px solid var(--ink);
   font-size: clamp(15px, 1.8vw, 18px);
 }
@@ -369,8 +370,8 @@ body {
   .field-party label { margin: 0; }
   .actions { align-items: stretch; }
   .actions .cta { width: 100%; }
-  .roster .c-party { width: 4.2em; }
-  .roster .c-num { width: 2.2em; }
+  .roster .c-party { width: 64px; }
+  .roster .c-num { width: 36px; }
   .roster th.c-party { font-size: 0; }
   .roster th.c-party::after { content: "Party"; font-size: 15px; }
   .roll::before, .roll::after { display: none; }

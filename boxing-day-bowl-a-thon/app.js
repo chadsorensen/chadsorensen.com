@@ -125,6 +125,7 @@
 
   // Button labels follow what the form will do: add, update by name, or edit.
   function syncForm() {
+    fitNames();
     const existing = !editing && namesInput.value.trim() ? find(namesInput.value) : null;
     submitBtn.textContent = editing ? "Save changes" : existing ? "Update my party" : "Count me in";
     removeBtn.hidden = !(editing || existing);
@@ -164,7 +165,18 @@
   $("decrease").addEventListener("click", () => setParty(clampParty(partyInput.value) - 1));
   $("increase").addEventListener("click", () => setParty(clampParty(partyInput.value) + 1));
   partyInput.addEventListener("change", () => setParty(partyInput.value));
+  // The name box is a one-line textarea so long names wrap on phones; it grows to fit.
+  const fitNames = () => {
+    namesInput.style.height = "auto";
+    namesInput.style.height = namesInput.scrollHeight + 2 + "px";
+  };
+  namesInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); form.requestSubmit(); }
+  });
+  window.addEventListener("resize", fitNames);
   namesInput.addEventListener("input", () => {
+    if (/\n/.test(namesInput.value)) namesInput.value = namesInput.value.replace(/\s*\n\s*/g, " ");
+    fitNames();
     say("");
     const existing = syncForm();
     if (existing) setParty(existing.party);
