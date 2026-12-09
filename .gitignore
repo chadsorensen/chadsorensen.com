@@ -21,3 +21,6 @@ npm-debug.log*
 # Dibs starter data (kids' wishlists; keep out of the repo)
 scripts/dibs-seed.json
 .env*
+
+# Bowl-a-thon design references (large source art; only header.webp ships)
+boxing-day-bowl-a-thon/assets/*.png

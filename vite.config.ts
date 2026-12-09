@@ -12,6 +12,7 @@ export default defineConfig({
         main: page('./index.html'),
         shopper: page('./shopper/index.html'),
         dibs: page('./dibs/index.html'),
+        bowlathon: page('./boxing-day-bowl-a-thon/index.html'),
       },
     },
   },

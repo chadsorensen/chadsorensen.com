@@ -88,6 +88,23 @@ from your own machine (home connections get blocked less):
 4. Optional, load the starter lists:
    `npx vercel env pull .env.local && node --env-file=.env.local scripts/seed-dibs.mjs`
 
+## Boxing Day Bowl-a-thon (/boxing-day-bowl-a-thon/)
+
+Public sign-up sheet for the 42nd Annual Boxing Day Bowl-a-thon (Sat Dec 26, 2026,
+Milwaukie Bowl). Plain HTML/CSS/JS page (no Vue): `boxing-day-bowl-a-thon/`.
+The only image is `assets/header.webp` (title + ball art); everything else is live
+text, CSS and inline SVG.
+
+Guests enter name(s) and party size. No passphrase. Sign-ups live in one Redis
+hash (`bowlathon:2026:signups`) keyed by the lowercased name, so signing up again
+with the same name updates that party's size. Abuse guards: honeypot field,
+15 posts per IP per 10 minutes, 400-row cap. The page polls every 20s.
+
+- `api/bowlathon.ts`: Vercel function (`GET` list, `POST { names, party }`)
+- `shared/bowlathon.ts`: types + validation
+- Uses the same Upstash Redis store as Shopper and Dibs (no new env vars).
+- To remove an entry, delete its field from the hash in the Upstash console.
+
 ## Deployment
 
 Hosted on Vercel, which detects Vite automatically (build command `npm run build`, output `dist`).

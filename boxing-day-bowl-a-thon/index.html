@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174749">
+  <title>42nd Annual Boxing Day Bowl-a-thon</title>
+  <meta name="description" content="Saturday, December 26, 2026 at Milwaukie Bowl. Sign up and tell us how many are coming.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Yellowtail&family=Oswald:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Shared SVG symbols and filters -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="torn" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M3 9.5h18" stroke="currentColor" stroke-width="2.2"/><path d="M8 3v4M16 3v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><g fill="currentColor"><rect x="6.5" y="12" width="3" height="2.4" rx=".4"/><rect x="10.5" y="12" width="3" height="2.4" rx=".4"/><rect x="14.5" y="12" width="3" height="2.4" rx=".4"/><rect x="6.5" y="16" width="3" height="2.4" rx=".4"/><rect x="10.5" y="16" width="3" height="2.4" rx=".4"/><rect x="14.5" y="16" width="3" height="2.4" rx=".4"/></g></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s-7-7.2-7-12.3A7 7 0 0 1 19 9.7C19 14.8 12 22 12 22z" fill="currentColor"/><circle cx="12" cy="9.6" r="2.7" fill="#f1dfb8"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M12 7v5.3l3.4 2.2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+      <symbol id="i-bpin" viewBox="0 0 20 48"><path d="M10 1c3 0 4.4 2.4 4.4 5.5 0 3-1.6 5-1.6 7.5 0 3 5.2 8.5 5.2 17.5S14.6 47 10 47 2 40.5 2 31.5 7.2 17 7.2 14c0-2.5-1.6-4.5-1.6-7.5C5.6 3.4 7 1 10 1z"/></symbol>
+      <symbol id="i-people" viewBox="0 0 32 24"><circle cx="16" cy="6.5" r="4.3"/><path d="M7.8 23c0-5.4 3.6-9.3 8.2-9.3s8.2 3.9 8.2 9.3z"/><circle cx="6.6" cy="8.6" r="3.3"/><path d="M0 23c0-4.3 2.6-7.3 6.2-7.3 1.3 0 2.4.4 3.4 1-1.5 1.8-2.4 3.8-2.6 6.3z"/><circle cx="25.4" cy="8.6" r="3.3"/><path d="M32 23c0-4.3-2.6-7.3-6.2-7.3-1.3 0-2.4.4-3.4 1 1.5 1.8 2.4 3.8 2.6 6.3z"/></symbol>
+      <symbol id="swash" viewBox="0 0 300 16" preserveAspectRatio="none"><path d="M2 12C70 6 170 3 298 2c-90 4-180 9-240 13-24 1.5-44 .6-56-3z" fill="currentColor"/></symbol>
+      <symbol id="tenpin" viewBox="0 0 60 150">
+        <defs>
+          <linearGradient id="pinShade" x1="0" x2="1">
+            <stop offset="0" stop-color="#cdb88e"/><stop offset=".35" stop-color="#f6ead0"/><stop offset=".7" stop-color="#efdfbd"/><stop offset="1" stop-color="#b49b70"/>
+          </linearGradient>
+        </defs>
+        <path d="M30 4c8.5 0 12 6.5 12 15 0 8.5-4.4 13.5-4.4 20 0 8 15.4 24 15.4 52 0 30-9 54-23 54S7 121 7 91c0-28 15.4-44 15.4-52 0-6.5-4.4-11.5-4.4-20C18 10.5 21.5 4 30 4z" fill="url(#pinShade)" stroke="#5a3a1c" stroke-width="2.5"/>
+        <path d="M22.4 31.5c5 1.6 10.2 1.6 15.2 0l.3 5.4c-5.2 1.6-10.6 1.6-15.8 0z" fill="#c0392b"/>
+        <path d="M21.6 41.5c5.6 1.8 11.2 1.8 16.8 0l.6 5c-6 1.9-12 1.9-18 0z" fill="#c0392b"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main class="page">
+    <header class="hero">
+      <img class="hero-art" src="assets/header.webp" width="1024" height="384"
+           alt="42nd Annual Boxing Day Bowl-a-thon: a bowling ball in sunglasses crashing through the pins">
+
+      <div class="datebar">
+        <div class="datebar-item">
+          <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+          <span class="datebar-main">December 26, 2026</span>
+        </div>
+        <span class="datebar-rule" aria-hidden="true"></span>
+        <div class="datebar-item">
+          <svg class="icon icon-red" aria-hidden="true"><use href="#i-pin"/></svg>
+          <span>
+            <span class="datebar-main">Milwaukie Bowl</span>
+            <span class="datebar-sub">Milwaukie, Oregon</span>
+          </span>
+        </div>
+      </div>
+
+      <p class="tagline"><span>Strike · Spare · Repeat</span></p>
+    </header>
+
+    <section class="about" aria-labelledby="details-title">
+      <div class="about-copy">
+        <p>Grab your crew, dust off your bowling shoes and come roll a few frames at the 42nd Annual Boxing Day Bowl-a-thon. No teams, no brackets, no pressure: just a day of strikes, spares and good times at Milwaukie Bowl.</p>
+        <h2 class="script script-teal">All skill levels welcome!<svg class="swash" aria-hidden="true"><use href="#swash"/></svg></h2>
+        <p>Come solo or bring the crew — kids, partners, friends: count everyone.</p>
+      </div>
+      <div class="about-details">
+        <h2 id="details-title" class="script">Event Details<svg class="swash" aria-hidden="true"><use href="#swash"/></svg></h2>
+        <ul class="details">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span><strong>Saturday, December 26, 2026</strong></span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span><strong>Start time TBD</strong></span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span><strong>Milwaukie Bowl</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Milwaukie+Bowl+Milwaukie+OR" target="_blank" rel="noopener">Milwaukie, Oregon</a></span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="clipboard" aria-labelledby="signup-title">
+      <svg class="clip" viewBox="0 0 260 80" aria-hidden="true">
+        <defs>
+          <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d9d3c3"/><stop offset=".45" stop-color="#a39c8a"/><stop offset=".55" stop-color="#8a836f"/><stop offset="1" stop-color="#5f5848"/>
+          </linearGradient>
+          <linearGradient id="metal2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ece7da"/><stop offset="1" stop-color="#8d8571"/>
+          </linearGradient>
+        </defs>
+        <path d="M8 74 L22 52 Q26 46 34 46 L226 46 Q234 46 238 52 L252 74 Z" fill="url(#metal)" stroke="#4a4436" stroke-width="2"/>
+        <path d="M86 48 L96 18 Q100 8 112 8 L148 8 Q160 8 164 18 L174 48 Z" fill="url(#metal2)" stroke="#4a4436" stroke-width="2"/>
+        <circle cx="130" cy="26" r="9" fill="#5b5444" stroke="#3b3528" stroke-width="2"/>
+        <circle cx="130" cy="26" r="5" fill="#2d4a4a"/>
+        <path d="M30 60 H230" stroke="#f2eee2" stroke-opacity=".55" stroke-width="2"/>
+        <circle cx="70" cy="60" r="3" fill="#4a4436"/><circle cx="190" cy="60" r="3" fill="#4a4436"/>
+      </svg>
+      <div class="sheet paper">
+        <h2 id="signup-title" class="sheet-title"><span class="script">Sign Up</span></h2>
+
+        <p class="tally" aria-live="polite">
+          <span><svg class="tally-icon pin-ico" viewBox="0 0 20 48" aria-hidden="true"><use href="#i-bpin"/></svg><b id="bowler-count">0</b> <em id="bowler-label">bowlers</em></span>
+          <span class="tally-rule" aria-hidden="true"></span>
+          <span><svg class="tally-icon" viewBox="0 0 32 24" aria-hidden="true"><use href="#i-people"/></svg><b id="signup-count">0</b> <em id="signup-label">sign-ups</em></span>
+        </p>
+
+        <form id="signup-form" class="signup" autocomplete="off" novalidate>
+          <div class="field field-name">
+            <label for="names">Your name(s)</label>
+            <input id="names" name="names" type="text" maxlength="80" required placeholder="e.g. The Sorensens">
+          </div>
+          <div class="field field-party">
+            <label id="party-label" for="party-size">Party size</label>
+            <div class="stepper" role="group" aria-labelledby="party-label">
+              <button type="button" id="decrease" aria-label="One fewer">−</button>
+              <input id="party-size" name="party" type="number" inputmode="numeric" min="1" max="30" value="1">
+              <button type="button" id="increase" aria-label="One more">+</button>
+            </div>
+          </div>
+          <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+          <button class="cta" type="submit" id="submit-btn">Count me in</button>
+          <p id="notice" class="notice" role="status" aria-live="polite"></p>
+        </form>
+
+        <table class="roster">
+          <caption class="visually-hidden">Who's coming</caption>
+          <thead><tr><th scope="col" class="c-num">#</th><th scope="col" class="c-name">Name(s)</th><th scope="col" class="c-party">Party size</th></tr></thead>
+          <tbody id="roster-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="roll">
+        <svg class="tenpin tenpin-l" viewBox="0 0 60 150" aria-hidden="true"><use href="#tenpin"/></svg>
+        <p class="roll-title">Let’s Roll!</p>
+        <svg class="tenpin tenpin-r" viewBox="0 0 60 150" aria-hidden="true"><use href="#tenpin"/></svg>
+      </div>
+      <p class="roll-sub">Plans change? Come back any time to update your party size.</p>
+    </footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
