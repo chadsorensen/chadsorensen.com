@@ -154,6 +154,7 @@ body {
   font-family: var(--display); font-weight: 600; text-transform: uppercase;
   font-size: clamp(16px, 2vw, 21px); letter-spacing: .02em; line-height: 1.2;
 }
+.details .sub { display: block; font-size: clamp(14px, 1.6vw, 16px); font-style: italic; }
 .details a { color: var(--ink); font-size: clamp(14px, 1.6vw, 16px); text-decoration-color: rgba(21,57,60,.35); }
 .details a:hover { color: var(--red); }
 
