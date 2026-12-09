@@ -15,8 +15,10 @@ import {
  * again with the same name (any capitalization) updates that party's size
  * instead of adding a row.
  *
- *   GET  /api/bowlathon                       -> BowlathonState
- *   POST /api/bowlathon  { names, party }     -> BowlathonState
+ *   GET  /api/bowlathon                                  -> BowlathonState
+ *   POST /api/bowlathon  { names, party }                -> add or update
+ *   POST /api/bowlathon  { names, party, from }          -> rename + update
+ *   POST /api/bowlathon  { op: 'remove', names }         -> remove
  *
  * No passphrase: anyone with the link can sign up. Abuse guards are a hidden
  * honeypot field, a per-IP rate limit and a cap on total rows.
@@ -51,10 +53,7 @@ async function rateLimited(request: Request): Promise<boolean> {
   return count > RATE_MAX_POSTS
 }
 
-async function signUp(body: Record<string, unknown>): Promise<Response | null> {
-  // Bots fill every field; people never see this one.
-  if (typeof body.website === 'string' && body.website.trim()) return null
-
+async function save(body: Record<string, unknown>): Promise<Response | null> {
   const names = cleanNames(body.names)
   if (!names) return json({ error: 'Add your name first.' }, 400)
   const party = cleanParty(body.party)
@@ -62,6 +61,29 @@ async function signUp(body: Record<string, unknown>): Promise<Response | null> {
 
   const field = nameKey(names)
   const now = Date.now()
+
+  // Rename: move the entry to its new name, keeping its place in line.
+  if (body.from !== undefined) {
+    const fromNames = cleanNames(body.from)
+    if (!fromNames) return json({ error: 'Bad request' }, 400)
+    const fromField = nameKey(fromNames)
+    const current = await redis().hget<BowlathonSignup>(KEY, fromField)
+    if (current && fromField !== field) {
+      if (await redis().hget(KEY, field)) {
+        return json({ error: `"${names}" is already on the list.` }, 409)
+      }
+      await redis().hset(KEY, { [field]: { ...current, names, party, updatedAt: now } })
+      await redis().hdel(KEY, fromField)
+      return null
+    }
+    if (current) {
+      // Same name, maybe different capitalization: take the new spelling.
+      await redis().hset(KEY, { [field]: { ...current, names, party, updatedAt: now } })
+      return null
+    }
+    // The old entry is gone (removed elsewhere): fall through and save as new.
+  }
+
   const existing = await redis().hget<BowlathonSignup>(KEY, field)
   if (!existing && (await redis().hlen(KEY)) >= MAX_SIGNUPS) {
     return json({ error: 'The sheet is full. Please text Chad.' }, 409)
@@ -71,6 +93,26 @@ async function signUp(body: Record<string, unknown>): Promise<Response | null> {
     : { names, party, createdAt: now, updatedAt: now }
   await redis().hset(KEY, { [field]: next })
   return null
+}
+
+async function remove(body: Record<string, unknown>): Promise<Response | null> {
+  const names = cleanNames(body.names)
+  if (!names) return json({ error: 'Bad request' }, 400)
+  await redis().hdel(KEY, nameKey(names))
+  return null
+}
+
+async function apply(body: Record<string, unknown>): Promise<Response | null> {
+  // Bots fill every field; people never see this one.
+  if (typeof body.website === 'string' && body.website.trim()) return null
+  switch (body.op ?? 'save') {
+    case 'save':
+      return save(body)
+    case 'remove':
+      return remove(body)
+    default:
+      return json({ error: 'Unknown op' }, 400)
+  }
 }
 
 export default {
@@ -84,7 +126,7 @@ export default {
         if (await rateLimited(request)) {
           return json({ error: 'Too many tries. Please wait a few minutes.' }, 429)
         }
-        const error = await signUp(body)
+        const error = await apply(body)
         return error ?? json(await readState())
       }
 

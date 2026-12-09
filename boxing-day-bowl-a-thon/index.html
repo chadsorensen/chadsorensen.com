@@ -63,9 +63,9 @@
 
     <section class="about" aria-labelledby="details-title">
       <div class="about-copy">
-        <p>Grab your crew, dust off your bowling shoes and come roll a few frames at the 42nd Annual Boxing Day Bowl-a-thon. No teams, no brackets, no pressure: just a day of strikes, spares and good times at Milwaukie Bowl.</p>
+        <p>It’s that time of year again! Grab your balls, dust off your shoes and come roll a few at the 42nd Annual Boxing Day Bowl-a-thon. No teams, no brackets, no pressure: just a day of strikes, spares and good vibes at Milwaukie Bowl.</p>
         <h2 class="script script-teal">All skill levels welcome!<svg class="swash" aria-hidden="true"><use href="#swash"/></svg></h2>
-        <p>Come solo or bring the crew — kids, partners, friends: count everyone.</p>
+        <p>Come solo or bring the crew — kids, partners, friends: everyone is welcome.</p>
       </div>
       <div class="about-details">
         <h2 id="details-title" class="script">Event Details<svg class="swash" aria-hidden="true"><use href="#swash"/></svg></h2>
@@ -104,6 +104,7 @@
         </p>
 
         <form id="signup-form" class="signup" autocomplete="off" novalidate>
+          <p id="edit-banner" class="edit-banner" hidden>Editing <b id="edit-name"></b><button type="button" id="cancel-edit" class="link-btn">Cancel</button></p>
           <div class="field field-name">
             <label for="names">Your name(s)</label>
             <input id="names" name="names" type="text" maxlength="80" required placeholder="e.g. The Sorensens">
@@ -117,7 +118,10 @@
             </div>
           </div>
           <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-          <button class="cta" type="submit" id="submit-btn">Count me in</button>
+          <div class="actions">
+            <button class="cta" type="submit" id="submit-btn">Count me in</button>
+            <button type="button" id="remove-btn" class="link-btn link-danger" hidden>Remove from the list</button>
+          </div>
           <p id="notice" class="notice" role="status" aria-live="polite"></p>
         </form>
 
@@ -128,6 +132,17 @@
         </table>
       </div>
     </section>
+
+    <dialog id="confirm" class="confirm paper" aria-labelledby="confirm-title">
+      <form method="dialog">
+        <p id="confirm-title" class="confirm-title script">Gutter ball?</p>
+        <p class="confirm-text">Take <b id="confirm-name"></b> off the sign-up sheet?</p>
+        <div class="confirm-actions">
+          <button value="cancel" class="link-btn" autofocus>Keep us on</button>
+          <button value="remove" class="cta cta-small">Yes, remove</button>
+        </div>
+      </form>
+    </dialog>
 
     <footer class="footer">
       <div class="roll">

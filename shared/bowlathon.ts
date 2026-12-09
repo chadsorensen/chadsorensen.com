@@ -13,6 +13,16 @@ export interface BowlathonState {
   signups: BowlathonSignup[]
 }
 
+/**
+ * POST bodies. `op` defaults to "save" so a plain { names, party } still works.
+ * - save:   add a party, or update the size of the party with that name.
+ *           With `from`, rename the party that was saved under `from`.
+ * - remove: take the party with that name off the list.
+ */
+export type BowlathonMutation =
+  | { op?: 'save'; names: string; party: number; from?: string; website?: string }
+  | { op: 'remove'; names: string; website?: string }
+
 export const MAX_NAME_LENGTH = 80
 export const MAX_PARTY = 30
 export const MAX_SIGNUPS = 400
