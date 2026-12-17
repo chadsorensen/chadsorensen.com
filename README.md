@@ -120,10 +120,11 @@ polls skip the download when nothing changed.
 
 - `api/mise.ts`: Vercel function (`GET ?since=N` state, `POST { op, ... }` add/update/remove)
 - `shared/mise.ts`: recipe types, validation, quantity parsing and scaling, ingredient text parsing
-- `src/mise/`: MiseApp.vue (list, unlock, routes), RecipeView.vue (cook view), RecipeForm.vue, useMise.ts, api.ts
+- `src/mise/`: MiseApp.vue (list, unlock, router), routes.ts (clean URLs), RecipeView.vue (cook view), RecipeForm.vue, useMise.ts, api.ts
+- URLs: `/mise/<recipe-slug>`, `/mise/<slug>/edit`, `/mise/plan`, `/mise/new`, and `/mise/r/<id>` (always works; redirects to the slug). Slugs come from titles, so a rename changes the URL. `vercel.json` rewrites `/mise/*` paths without a file extension to `/mise/index.html`; a small plugin in vite.config.ts does the same for `vite dev`/`preview`. Old `#/…` links redirect.
 - Data: Redis hashes `mise:recipes` and `mise:plan` plus a `mise:version` counter, in the same Upstash store
 
-Meal plan (`#/plan`): put recipes on the next 7 days (from a recipe's **Plan it** or the plan page).
+Meal plan (`/mise/plan`): put recipes on the next 7 days (from a recipe's **Plan it** or the plan page).
 **Shop for the week** / **Shop for this** combines and scales the ingredients, starts pantry staples
 unticked, rounds whole items up, and writes the rest straight into Shopper's `shopper:items` hash
 (skipping anything already on the list). Plan entries older than 21 days are dropped.

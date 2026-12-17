@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { PlanEntry, Recipe } from '../../shared/mise'
 import { addDays, dayLabel, fold, initialOf, isoDay, tintFor } from './format'
+import { BASE } from './routes'
 import Sheet from './Sheet.vue'
 import type { ShopEntry } from './shopping'
 
@@ -12,6 +13,7 @@ const props = defineProps<{
   planRecipe: (recipeId: string, date: string, servings: number | null) => void
   updatePlan: (id: string, changes: { servings?: number | null; date?: string }) => void
   unplan: (id: string) => void
+  pathFor: (id: string) => string
 }>()
 const emit = defineEmits<{ shop: [title: string, entries: ShopEntry[]] }>()
 
@@ -64,7 +66,7 @@ function pick(recipe: Recipe) {
 <template>
   <section class="plan">
     <nav class="bar">
-      <a href="#/" class="bar__back">← Recipes</a>
+      <a :href="BASE" class="bar__back">← Recipes</a>
     </nav>
     <h1 class="title">This week<span>.</span></h1>
     <p class="sub">
@@ -80,7 +82,7 @@ function pick(recipe: Recipe) {
         <p v-if="!rows.length" class="empty">—</p>
         <ul v-else class="meals">
           <li v-for="row in rows" :key="row.entry.id" class="meal" :style="{ '--tint': tintFor(row.recipe.title) }">
-            <a :href="`#/r/${row.recipe.id}`" class="meal__link">
+            <a :href="pathFor(row.recipe.id)" class="meal__link">
               <span class="meal__mono" aria-hidden="true">{{ initialOf(row.recipe.title) }}</span>
               <span class="meal__title">{{ row.recipe.title }}</span>
             </a>
@@ -101,7 +103,7 @@ function pick(recipe: Recipe) {
       <h2 class="later">Later</h2>
       <ul class="meals">
         <li v-for="row in later" :key="row.entry.id" class="meal" :style="{ '--tint': tintFor(row.recipe.title) }">
-          <a :href="`#/r/${row.recipe.id}`" class="meal__link">
+          <a :href="pathFor(row.recipe.id)" class="meal__link">
             <span class="meal__mono" aria-hidden="true">{{ initialOf(row.recipe.title) }}</span>
             <span class="meal__title">{{ row.recipe.title }} <small>{{ dayLabel(row.entry.date, today) }}</small></span>
           </a>

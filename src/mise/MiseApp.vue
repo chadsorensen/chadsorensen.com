@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { canEdit, type Recipe, type RecipeFields } from '../../shared/mise'
+import { canEdit, isId, type Recipe, type RecipeFields } from '../../shared/mise'
 import { fold, initialOf, isoDay, minutesLabel, tintFor } from './format'
 import PlanView from './PlanView.vue'
 import ShoppingSheet from './ShoppingSheet.vue'
 import type { ShopEntry } from './shopping'
 import RecipeForm from './RecipeForm.vue'
 import RecipeView from './RecipeView.vue'
+import { BASE, fromLegacyHash, parsePath, slugMap, type Route } from './routes'
 import { useMise } from './useMise'
 
 /* ---------- Toast ---------- */
@@ -37,31 +38,36 @@ const {
 } = useMise(say)
 const editor = computed(() => canEdit(role.value))
 
-/* ---------- Routes: #/  #/r/<id>  #/r/<id>/edit  #/new ---------- */
-type Route = { name: 'list' } | { name: 'recipe' | 'edit'; id: string } | { name: 'new' } | { name: 'plan' }
+/* ---------- Routes (clean URLs; see routes.ts) ---------- */
+// Old #/… links from before clean URLs still work.
+const legacy = fromLegacyHash(location.hash)
+if (legacy) history.replaceState(null, '', legacy)
+else if (location.pathname === '/mise') history.replaceState(null, '', BASE + location.search)
 
-function parse(hash: string): Route {
-  const m = hash.match(/^#\/r\/([0-9a-f-]{36})(\/edit)?$/i)
-  if (m) return { name: m[2] ? 'edit' : 'recipe', id: m[1]! }
-  if (hash === '#/new') return { name: 'new' }
-  if (hash === '#/plan') return { name: 'plan' }
-  return { name: 'list' }
-}
-
-const route = ref<Route>(parse(location.hash))
+const route = ref<Route>(parsePath(location.pathname))
 let listScroll = 0
 
-function go(hash: string, replace = false) {
-  if (replace) {
-    history.replaceState(null, '', hash)
-    route.value = parse(hash)
-  } else {
-    location.hash = hash
-  }
+function go(path: string, replace = false) {
+  if (path === location.pathname) return
+  history[replace ? 'replaceState' : 'pushState'](null, '', path)
+  route.value = parsePath(path)
 }
 
-const onHash = () => {
-  route.value = parse(location.hash)
+const onPop = () => {
+  const old = fromLegacyHash(location.hash)
+  if (old) history.replaceState(null, '', old)
+  route.value = parsePath(location.pathname)
+}
+
+/** Same-origin links under /mise/ navigate in place instead of reloading the page. */
+function onLinkClick(e: MouseEvent) {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const a = (e.target as Element | null)?.closest('a')
+  if (!a || a.target || a.hasAttribute('download')) return
+  const url = new URL(a.href, location.href)
+  if (url.origin !== location.origin || !url.pathname.startsWith(BASE) || /\.[a-z0-9]+$/i.test(url.pathname)) return
+  e.preventDefault()
+  go(url.pathname)
 }
 
 watch(route, async (next, prev) => {
@@ -70,13 +76,33 @@ watch(route, async (next, prev) => {
   scrollTo(0, next.name === 'list' ? listScroll : 0)
 })
 
-onMounted(() => addEventListener('hashchange', onHash))
-onBeforeUnmount(() => removeEventListener('hashchange', onHash))
+onMounted(() => {
+  addEventListener('popstate', onPop)
+  addEventListener('hashchange', onPop)
+})
+onBeforeUnmount(() => {
+  removeEventListener('popstate', onPop)
+  removeEventListener('hashchange', onPop)
+})
+
+const slugs = computed(() => slugMap(recipes.value))
+const bySlug = computed(() => new Map([...slugs.value].map(([id, slug]) => [slug, id])))
+const pathFor = (id: string) => BASE + (slugs.value.get(id) ?? `r/${id}`)
 
 const current = computed<Recipe | null>(() => {
   const r = route.value
-  return 'id' in r ? (recipes.value.find((x) => x.id === r.id) ?? null) : null
+  if (!('key' in r)) return null
+  const id = bySlug.value.get(r.key) ?? (isId(r.key) ? r.key : null)
+  return recipes.value.find((x) => x.id === id) ?? null
 })
+
+// Keep the address bar on the recipe's current slug (after a rename, or an /r/<id> link).
+watch([current, route], () => {
+  const r = route.value
+  if (!current.value || !('key' in r)) return
+  const want = pathFor(current.value.id) + (r.name === 'edit' ? '/edit' : '')
+  if (location.pathname !== want) history.replaceState(null, '', want)
+}, { immediate: true })
 
 /* ---------- List: search + tag filter ---------- */
 const query = ref('')
@@ -112,7 +138,7 @@ function showTag(tag: string) {
   activeTags.value = [tag]
   query.value = ''
   listScroll = 0
-  go('#/')
+  go(BASE)
 }
 
 const totalTime = (r: Recipe) => (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0)
@@ -162,10 +188,9 @@ function changeName() {
 
 /* ---------- Save / delete ---------- */
 function saveRecipe(fields: RecipeFields): string | null {
-  const r = route.value
-  const result = save(fields, r.name === 'edit' ? r.id : undefined)
+  const result = save(fields, route.value.name === 'edit' ? current.value?.id : undefined)
   if ('error' in result) return result.error
-  go(`#/r/${result.id}`, true)
+  go(pathFor(result.id), true)
   return null
 }
 
@@ -173,18 +198,17 @@ function deleteRecipe() {
   const r = current.value
   if (!r || !confirm(`Delete “${r.title}”? This can’t be undone.`)) return
   remove(r.id)
-  go('#/', true)
+  go(BASE, true)
   say(`Deleted ${r.title}`)
 }
 
 function cancelEdit() {
-  const r = route.value
-  go(r.name === 'edit' ? `#/r/${r.id}` : '#/', true)
+  go(route.value.name === 'edit' && current.value ? pathFor(current.value.id) : BASE, true)
 }
 </script>
 
 <template>
-  <div class="wrap">
+  <div class="wrap" @click="onLinkClick">
     <!-- Locked -->
     <main v-if="sync === 'locked'" class="pad unlock">
       <h1 class="logo">Mise<span>.</span></h1>
@@ -214,12 +238,12 @@ function cancelEdit() {
           :recipe="current"
           :editable="editor"
           :planned-on="plannedOn"
-          @edit="go(`#/r/${current.id}/edit`)"
+          @edit="go(`${pathFor(current.id)}/edit`)"
           @tag="showTag"
           @plan="(date, servings) => planIt(current!, date, servings)"
           @shop="(servings) => shopFor(current!, servings)"
         />
-        <p v-else class="empty">{{ sync === 'syncing' ? 'Loading…' : 'That recipe is gone.' }} <a href="#/">Back to recipes</a></p>
+        <p v-else class="empty">{{ sync === 'syncing' ? 'Loading…' : 'That recipe is gone.' }} <a :href="BASE">Back to recipes</a></p>
       </main>
 
       <!-- Meal plan -->
@@ -231,6 +255,7 @@ function cancelEdit() {
           :plan-recipe="planRecipe"
           :update-plan="updatePlan"
           :unplan="unplan"
+          :path-for="pathFor"
           @shop="(title, entries) => (shopping = { title, entries })"
         />
       </main>
@@ -239,14 +264,14 @@ function cancelEdit() {
       <main v-else-if="(route.name === 'edit' || route.name === 'new') && editor" class="pad">
         <RecipeForm
           v-if="route.name === 'new' || current"
-          :key="route.name === 'edit' ? route.id : 'new'"
+          :key="route.name === 'edit' ? current?.id : 'new'"
           :recipe="route.name === 'edit' ? current : null"
           :known-tags="knownTags"
           :save="saveRecipe"
           @cancel="cancelEdit"
           @remove="deleteRecipe"
         />
-        <p v-else class="empty">Loading… <a href="#/">Back to recipes</a></p>
+        <p v-else class="empty">Loading… <a :href="BASE">Back to recipes</a></p>
       </main>
 
       <!-- List -->
@@ -271,7 +296,7 @@ function cancelEdit() {
           <input v-model="query" type="search" placeholder="What are we making?" enterkeyhint="search" />
         </div>
 
-        <a href="#/plan" class="week">
+        <a :href="`${BASE}plan`" class="week">
           <span class="week__label">This week</span>
           <span v-if="tonight.length" class="week__tonight">
             Tonight: <strong>{{ tonight.map((r) => r.title).join(' & ') }}</strong>
@@ -288,7 +313,7 @@ function cancelEdit() {
         <p v-if="sync === 'syncing' && !recipes.length" class="empty">Loading recipes…</p>
         <div v-else-if="!recipes.length" class="empty">
           <p>No recipes yet.</p>
-          <a v-if="editor" href="#/new" class="btn">Add your first recipe</a>
+          <a v-if="editor" :href="`${BASE}new`" class="btn">Add your first recipe</a>
         </div>
         <p v-else-if="!filtered.length" class="empty">
           Nothing matches.
@@ -297,7 +322,7 @@ function cancelEdit() {
 
         <ul v-else class="cards">
           <li v-for="r in filtered" :key="r.id" :style="{ '--tint': tintFor(r.title) }">
-            <a :href="`#/r/${r.id}`" class="rcard">
+            <a :href="pathFor(r.id)" class="rcard">
               <span class="rcard__top">
                 <img v-if="r.image" :src="r.image" alt="" loading="lazy" referrerpolicy="no-referrer" />
                 <span v-else class="rcard__mono" aria-hidden="true">{{ initialOf(r.title) }}</span>
@@ -313,7 +338,7 @@ function cancelEdit() {
           </li>
         </ul>
 
-        <a v-if="editor && recipes.length" href="#/new" class="fab" aria-label="Add a recipe">+</a>
+        <a v-if="editor && recipes.length" :href="`${BASE}new`" class="fab" aria-label="Add a recipe">+</a>
       </main>
     </template>
 

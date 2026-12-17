@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BASE } from './routes'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { formatQuantity, scaleQuantity, type Ingredient, type Recipe } from '../../shared/mise'
 import { addDays, dayLabel, hostOf, initialOf, isoDay, minutesLabel, shortDay, dayNumber, tintFor } from './format'
@@ -115,7 +116,7 @@ const updated = computed(() =>
   <article class="recipe" :style="{ '--tint': tint }">
     <header class="head">
       <nav class="bar">
-        <a href="#/" class="bar__back">← Recipes</a>
+        <a :href="BASE" class="bar__back">← Recipes</a>
         <button v-if="editable" type="button" class="bar__edit" @click="emit('edit')">Edit</button>
       </nav>
       <img v-if="recipe.image" :src="recipe.image" alt="" class="hero" referrerpolicy="no-referrer" />
