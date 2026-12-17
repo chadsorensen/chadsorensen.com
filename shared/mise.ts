@@ -360,6 +360,8 @@ const UNITS = new Set([
   'heads', 'piece', 'pieces', 'large', 'medium', 'small',
 ])
 const TWO_WORD_UNITS = new Set(['fl oz', 'fluid ounce', 'fluid ounces'])
+const SIZES = new Set(['large', 'medium', 'small', 'heaping', 'scant', 'level'])
+const PACKING = /^(?:(?:firmly|loosely|lightly|well)\s+)?(?:packed|heaping|scant|level|rounded)$/i
 /** Units that make sense with no number in front: "pinch of salt". */
 const BARE_UNITS = new Set(['pinch', 'dash', 'splash', 'handful'])
 
@@ -382,11 +384,20 @@ export function parseIngredientLine(line: string, group = ''): Ingredient | null
   if (words.length > 2 && TWO_WORD_UNITS.has(two)) {
     unit = words.slice(0, 2).join(' ')
     rest = words.slice(2).join(' ')
+  } else if (
+    words.length > 2 &&
+    qty !== null &&
+    SIZES.has(one) &&
+    UNITS.has((words[1] ?? '').toLowerCase().replace(/\.$/, ''))
+  ) {
+    // "4 large cloves garlic": keep the size with the unit
+    unit = words.slice(0, 2).join(' ').replace(/\.$/, '')
+    rest = words.slice(2).join(' ')
   } else if (words.length > 1 && UNITS.has(one) && (qty !== null || BARE_UNITS.has(one))) {
     unit = words[0]!.replace(/\.$/, '')
     rest = words.slice(1).join(' ')
   }
-  rest = rest.replace(/^of\s+/i, '')
+  rest = rest.replace(/^of\s+/i, '').replace(/\s+\*\s*/, ', ')
 
   // The note is whatever follows the first comma that isn't inside parentheses.
   let depth = 0
@@ -400,8 +411,16 @@ export function parseIngredientLine(line: string, group = ''): Ingredient | null
       break
     }
   }
-  const item = (cut < 0 ? rest : rest.slice(0, cut)).trim()
-  const note = cut < 0 ? '' : rest.slice(cut + 1).trim()
+  let item = (cut < 0 ? rest : rest.slice(0, cut)).trim()
+  let note = cut < 0 ? '' : rest.slice(cut + 1).trim()
+  // "½ cup packed, dried chiles": the word before the comma describes the measure, not the item
+  if (note && PACKING.test(item)) {
+    const comma = note.indexOf(',')
+    const name = comma < 0 ? note : note.slice(0, comma)
+    const restNote = comma < 0 ? '' : note.slice(comma + 1).trim()
+    note = [item.toLowerCase(), restNote].filter(Boolean).join(', ')
+    item = name.trim()
+  }
   if (!item) return null
   return cleanIngredient({ qty, unit, item, note, group })
 }
