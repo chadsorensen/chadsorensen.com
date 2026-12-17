@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { formatQuantity, scaleQuantity, type Ingredient, type Recipe } from '../../shared/mise'
-import { hostOf, minutesLabel } from './format'
+import { hostOf, initialOf, minutesLabel, tintFor } from './format'
 
 const props = defineProps<{ recipe: Recipe; editable: boolean }>()
 const emit = defineEmits<{ edit: []; tag: [tag: string] }>()
@@ -9,7 +9,6 @@ const emit = defineEmits<{ edit: []; tag: [tag: string] }>()
 /* ---------- Scaling ---------- */
 const servings = ref(props.recipe.servings ?? 1)
 const scaled = computed(() => !!props.recipe.servings && servings.value !== props.recipe.servings)
-const factor = computed(() => (props.recipe.servings ? servings.value / props.recipe.servings : 1))
 function step(by: number) {
   servings.value = Math.max(1, Math.min(500, servings.value + by))
 }
@@ -88,42 +87,49 @@ const times = computed(() => {
   return list
 })
 
+const tint = computed(() => tintFor(props.recipe.title))
+
 const updated = computed(() =>
   new Date(props.recipe.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
 )
 </script>
 
 <template>
-  <article class="recipe">
-    <nav class="bar">
-      <a href="#/" class="bar__back">← Recipes</a>
-      <button v-if="editable" type="button" class="btn btn--quiet" @click="emit('edit')">Edit</button>
-    </nav>
-
-    <img v-if="recipe.image" :src="recipe.image" alt="" class="hero" referrerpolicy="no-referrer" />
-
+  <article class="recipe" :style="{ '--tint': tint }">
     <header class="head">
+      <nav class="bar">
+        <a href="#/" class="bar__back">← Recipes</a>
+        <button v-if="editable" type="button" class="bar__edit" @click="emit('edit')">Edit</button>
+      </nav>
+      <img v-if="recipe.image" :src="recipe.image" alt="" class="hero" referrerpolicy="no-referrer" />
+      <span v-else class="head__mono" aria-hidden="true">{{ initialOf(recipe.title) }}</span>
       <h1>{{ recipe.title }}</h1>
       <p v-if="recipe.description" class="desc">{{ recipe.description }}</p>
       <p v-if="times.length" class="times">{{ times.join(' · ') }}</p>
-      <div v-if="recipe.tags.length" class="tags">
-        <button v-for="tag in recipe.tags" :key="tag" type="button" class="chip" @click="emit('tag', tag)">
-          {{ tag }}
-        </button>
-      </div>
     </header>
+
+    <div v-if="recipe.tags.length" class="tags">
+      <button v-for="tag in recipe.tags" :key="tag" type="button" class="tag" @click="emit('tag', tag)">
+        #{{ tag }}
+      </button>
+    </div>
 
     <div class="tools">
       <div v-if="recipe.servings" class="stepper" role="group" aria-label="Servings">
         <button type="button" aria-label="Fewer servings" :disabled="servings <= 1" @click="step(-1)">−</button>
-        <span class="stepper__value">
+        <button
+          type="button"
+          class="stepper__value"
+          :class="{ 'stepper__value--scaled': scaled }"
+          :disabled="!scaled"
+          :title="scaled ? `Back to ${recipe.servings}` : undefined"
+          @click="servings = recipe.servings ?? 1"
+        >
           <strong>{{ servings }}</strong> {{ servings === 1 ? 'serving' : 'servings' }}
-        </span>
+          <small v-if="scaled">↺</small>
+        </button>
         <button type="button" aria-label="More servings" @click="step(1)">+</button>
       </div>
-      <button v-if="scaled" type="button" class="link" @click="servings = recipe.servings ?? 1">
-        Reset (×{{ formatQuantity(factor) }})
-      </button>
       <button
         v-if="canWake"
         type="button"
@@ -137,7 +143,7 @@ const updated = computed(() =>
       </button>
     </div>
 
-    <section v-if="recipe.ingredients.length" class="block">
+    <section v-if="recipe.ingredients.length" class="block indexcard">
       <h2>Ingredients</h2>
       <div v-for="(group, g) in groups" :key="g" class="group">
         <h3 v-if="group.name">{{ group.name }}</h3>
@@ -194,7 +200,21 @@ const updated = computed(() =>
 </template>
 
 <style scoped>
+.head {
+  position: relative;
+  margin: 0 -20px;
+  padding: 0 20px 26px;
+  background:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.07) 0 12px, transparent 12px 24px),
+    var(--tint);
+  color: #fffaf2;
+  overflow: hidden;
+  border-radius: 0 0 28px 28px;
+}
+
 .bar {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -202,47 +222,92 @@ const updated = computed(() =>
 }
 
 .bar__back {
-  color: var(--muted);
+  color: inherit;
+  opacity: 0.9;
   font-weight: 600;
   text-decoration: none;
   padding: 8px 0;
 }
 
+.bar__edit {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1.5px solid rgb(255 255 255 / 0.7);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.head__mono {
+  position: absolute;
+  right: -10px;
+  top: 10px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 220px;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.13);
+  pointer-events: none;
+}
+
 .hero {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
-  border-radius: var(--radius);
-  margin-bottom: 18px;
-  background: var(--line);
+  border-radius: 14px;
+  margin: 4px 0 18px;
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.5);
 }
 
 .head h1 {
+  position: relative;
   font-family: var(--serif);
-  font-size: clamp(30px, 8vw, 44px);
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-  margin: 4px 0 10px;
+  font-size: clamp(36px, 10vw, 54px);
+  line-height: 1;
+  letter-spacing: -0.015em;
+  margin: 18px 0 10px;
 }
 
 .desc {
+  position: relative;
   margin: 0 0 10px;
-  color: var(--ink-soft);
   font-size: 17px;
+  line-height: 1.4;
+  opacity: 0.95;
   white-space: pre-line;
 }
 
 .times {
-  margin: 0 0 12px;
-  color: var(--muted);
-  font-size: 15px;
+  position: relative;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0.85;
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-top: 14px;
+}
+
+.tag {
+  border: 0;
+  background: none;
+  padding: 4px 2px;
+  color: var(--tint);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .tools {
@@ -273,7 +338,7 @@ const updated = computed(() =>
   height: 44px;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--tint);
   font-size: 24px;
   line-height: 1;
   cursor: pointer;
@@ -283,16 +348,31 @@ const updated = computed(() =>
   color: var(--line);
 }
 
-.stepper__value {
-  min-width: 96px;
-  text-align: center;
+.stepper .stepper__value {
+  width: auto;
+  min-width: 92px;
+  padding: 0 4px;
+  color: var(--ink);
   font-size: 15px;
+}
+
+.stepper .stepper__value:disabled {
+  color: var(--ink);
+  cursor: default;
+}
+
+.stepper .stepper__value--scaled {
+  color: var(--tint);
+}
+
+.stepper__value small {
+  font-size: 13px;
 }
 
 .link {
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--tint);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -338,12 +418,42 @@ const updated = computed(() =>
 
 .block h2 {
   font-family: var(--serif);
+  font-style: italic;
   font-size: 24px;
   margin: 0 0 10px;
 }
 
 .group + .group {
   margin-top: 14px;
+}
+
+.indexcard {
+  position: relative;
+  margin-left: -6px;
+  margin-right: -6px;
+  padding: 14px 16px 10px 40px;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 0 var(--line),
+    0 14px 26px -16px rgb(60 40 20 / 0.45);
+  transform: rotate(-0.4deg);
+}
+
+/* the red margin line of an index card */
+.indexcard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 26px;
+  border-left: 2px solid var(--margin);
+}
+
+.indexcard h2 {
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--margin);
+  color: var(--tint);
 }
 
 .group h3 {
@@ -366,7 +476,7 @@ const updated = computed(() =>
   gap: 12px;
   align-items: flex-start;
   padding: 11px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
   font-size: 18px;
   line-height: 1.4;
   cursor: pointer;
@@ -399,7 +509,7 @@ const updated = computed(() =>
 }
 
 .amt--scaled {
-  color: var(--accent);
+  color: var(--tint);
 }
 
 .note {
@@ -423,15 +533,13 @@ const updated = computed(() =>
 
 .steps__n {
   flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--accent-soft);
-  color: var(--accent);
+  width: 34px;
+  font-family: var(--serif);
+  font-style: italic;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--tint);
 }
 
 .steps p {
@@ -446,8 +554,7 @@ const updated = computed(() =>
 }
 
 .steps li.done .steps__n {
-  background: var(--herb);
-  color: var(--surface);
+  color: var(--herb);
 }
 
 .notes {

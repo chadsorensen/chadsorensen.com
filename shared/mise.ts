@@ -317,16 +317,20 @@ const NICE_FRACTIONS: [number, string][] = [
   [5 / 8, '⅝'], [2 / 3, '⅔'], [3 / 4, '¾'], [7 / 8, '⅞'],
 ]
 
-/** 1.5 -> "1½", 0.333 -> "⅓", 2.4 -> "2.4". Falls back to a short decimal. */
+/**
+ * 1.5 -> "1½", 0.333 -> "⅓", 2.92 -> "2⅞". Snaps to the nearest eighth or third,
+ * since that's what measuring cups and spoons can do. Tiny amounts stay decimal.
+ */
 export function formatQuantity(qty: number): string {
-  const whole = Math.floor(qty + 1e-9)
-  const frac = qty - whole
-  if (frac < 0.02) return String(whole)
-  if (frac > 0.98) return String(whole + 1)
-  for (const [value, glyph] of NICE_FRACTIONS) {
-    if (Math.abs(frac - value) < 0.02) return whole ? `${whole}${glyph}` : glyph
+  if (qty < 0.1) return String(Math.round(qty * 100) / 100)
+  let whole = Math.floor(qty)
+  let best: [number, string] = [0, '']
+  for (const option of [[0, ''] as [number, string], ...NICE_FRACTIONS, [1, ''] as [number, string]]) {
+    if (Math.abs(qty - whole - option[0]) < Math.abs(qty - whole - best[0])) best = option
   }
-  return String(Math.round(qty * 100) / 100)
+  if (best[0] === 1) whole += 1
+  if (!best[1]) return String(whole)
+  return whole ? `${whole}${best[1]}` : best[1]
 }
 
 /** Amount of one ingredient for a target number of servings. */

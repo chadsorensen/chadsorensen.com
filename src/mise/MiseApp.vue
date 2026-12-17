@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { canEdit, type Recipe, type RecipeFields } from '../../shared/mise'
-import { fold, minutesLabel } from './format'
+import { fold, initialOf, minutesLabel, tintFor } from './format'
 import RecipeForm from './RecipeForm.vue'
 import RecipeView from './RecipeView.vue'
 import { useMise } from './useMise'
@@ -88,12 +88,6 @@ const filtered = computed(() => {
   )
 })
 
-function toggleTag(tag: string) {
-  activeTags.value = activeTags.value.includes(tag)
-    ? activeTags.value.filter((t) => t !== tag)
-    : [...activeTags.value, tag]
-}
-
 function showTag(tag: string) {
   activeTags.value = [tag]
   query.value = ''
@@ -102,6 +96,15 @@ function showTag(tag: string) {
 }
 
 const totalTime = (r: Recipe) => (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0)
+
+/** A slight, stable tilt so the cards look set down by hand. */
+const tilt = (i: number) => `${[-0.8, 0.6, -0.4, 0.9, -0.6, 0.3][i % 6]}deg`
+
+const greeting = computed(() => {
+  const h = new Date().getHours()
+  const part = h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+  return me.value ? `${part}, ${me.value}` : part
+})
 
 /* ---------- Unlock ---------- */
 const passphrase = ref('')
@@ -145,7 +148,7 @@ function cancelEdit() {
     <!-- Locked -->
     <main v-if="sync === 'locked'" class="pad unlock">
       <h1 class="logo">Mise<span>.</span></h1>
-      <p class="lede">The family recipe box.</p>
+      <p class="lede">Everything in its place.</p>
       <form class="card" @submit.prevent="submitUnlock">
         <label for="name">Your name</label>
         <input id="name" v-model="nameInput" autocomplete="given-name" maxlength="40" />
@@ -187,7 +190,13 @@ function cancelEdit() {
       <!-- List -->
       <main v-else class="pad">
         <header class="top">
-          <h1 class="logo">Mise<span>.</span></h1>
+          <div class="top__title">
+            <p class="hello">{{ greeting }}</p>
+            <h1 class="logo">Mise<span>.</span></h1>
+            <p v-if="recipes.length" class="count">
+              {{ recipes.length }} {{ recipes.length === 1 ? 'recipe' : 'recipes' }}, all in their place
+            </p>
+          </div>
           <div class="top__right">
             <span v-if="sync === 'offline'" class="status">Offline</span>
             <button v-if="editor" type="button" class="chip" @click="changeName">{{ me || 'Add your name' }}</button>
@@ -197,21 +206,13 @@ function cancelEdit() {
         </header>
 
         <div class="search">
-          <input v-model="query" type="search" placeholder="Search recipes or ingredients" enterkeyhint="search" />
+          <input v-model="query" type="search" placeholder="What are we making?" enterkeyhint="search" />
         </div>
 
-        <div v-if="tagCounts.length" class="tagrow">
-          <button
-            v-for="[tag, count] in tagCounts"
-            :key="tag"
-            type="button"
-            class="chip"
-            :class="{ 'chip--on': activeTags.includes(tag) }"
-            @click="toggleTag(tag)"
-          >
-            {{ tag }} <small>{{ count }}</small>
-          </button>
-        </div>
+        <p v-if="activeTags.length" class="filter">
+          Tagged <strong>{{ activeTags.join(' + ') }}</strong>
+          <button type="button" class="linkbtn" @click="activeTags = []">Show all</button>
+        </p>
 
         <p v-if="sync === 'syncing' && !recipes.length" class="empty">Loading recipes…</p>
         <div v-else-if="!recipes.length" class="empty">
@@ -223,17 +224,18 @@ function cancelEdit() {
           <button type="button" class="linkbtn" @click="(query = ''), (activeTags = [])">Clear filters</button>
         </p>
 
-        <ul v-else class="list">
-          <li v-for="r in filtered" :key="r.id">
-            <a :href="`#/r/${r.id}`" class="item">
-              <img v-if="r.image" :src="r.image" alt="" loading="lazy" referrerpolicy="no-referrer" />
-              <span class="item__text">
+        <ul v-else class="cards">
+          <li v-for="(r, i) in filtered" :key="r.id" :style="{ '--tint': tintFor(r.title), '--tilt': tilt(i) }">
+            <a :href="`#/r/${r.id}`" class="rcard">
+              <span class="rcard__top">
+                <img v-if="r.image" :src="r.image" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                <span v-else class="rcard__mono" aria-hidden="true">{{ initialOf(r.title) }}</span>
+                <span v-if="totalTime(r)" class="rcard__time">{{ minutesLabel(totalTime(r)) }}</span>
+              </span>
+              <span class="rcard__body">
                 <strong>{{ r.title }}</strong>
-                <span v-if="r.description" class="item__desc">{{ r.description }}</span>
-                <span class="item__meta">
-                  <template v-if="totalTime(r)">{{ minutesLabel(totalTime(r)) }}</template>
-                  <template v-if="totalTime(r) && r.tags.length"> · </template>
-                  {{ r.tags.join(', ') }}
+                <span class="rcard__meta">
+                  {{ r.ingredients.length }} ingredients<template v-if="r.servings"> · serves {{ r.servings }}</template>
                 </span>
               </span>
             </a>
@@ -262,6 +264,9 @@ function cancelEdit() {
   --accent-soft: #f8e4dc;
   --accent-ink: #9c3119;
   --herb: #4d7a3a;
+  --rule: #d6e3ee;
+  --margin: #e9a3a0;
+  --dot: rgb(120 90 50 / 0.09);
   --radius: 14px;
   --serif: 'Fraunces', Georgia, serif;
   color-scheme: light dark;
@@ -280,6 +285,9 @@ function cancelEdit() {
     --accent-soft: #3b231b;
     --accent-ink: #ff9d85;
     --herb: #7fb466;
+    --rule: #2a3540;
+    --margin: #6e3431;
+    --dot: rgb(255 240 220 / 0.05);
   }
 }
 
@@ -289,7 +297,9 @@ function cancelEdit() {
 
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(var(--dot) 1px, transparent 1.2px) 0 0 / 16px 16px,
+    var(--bg);
   color: var(--ink);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 16px;
@@ -431,10 +441,27 @@ body {
 
 .top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   padding-top: 28px;
+}
+
+.hello {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.count {
+  margin: 6px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.top .logo {
+  font-size: 56px;
 }
 
 .top__right {
@@ -469,64 +496,115 @@ body {
   font-size: 16px;
 }
 
-.tagrow {
-  display: flex;
-  gap: 6px;
-  margin: 4px -20px 8px;
-  padding: 4px 20px 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
+.filter {
+  margin: 6px 0 4px;
+  color: var(--muted);
+  font-size: 14px;
 }
 
-.list {
+.filter strong {
+  color: var(--ink);
+}
+
+.cards {
   list-style: none;
-  margin: 0;
+  margin: 14px 0 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 20px 14px;
 }
 
-.item {
+.cards li {
+  transform: rotate(var(--tilt));
+  transition: transform 0.2s ease;
+}
+
+.cards li:active {
+  transform: rotate(0deg) scale(0.98);
+}
+
+@media (hover: hover) {
+  .cards li:hover {
+    transform: rotate(0deg) translateY(-3px);
+  }
+}
+
+.rcard {
   display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
+  height: 100%;
+  padding: 8px 8px 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface);
   color: inherit;
   text-decoration: none;
+  box-shadow:
+    0 1px 0 var(--line),
+    0 12px 24px -14px rgb(60 40 20 / 0.45);
 }
 
-.item img {
-  flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: 10px;
-  object-fit: cover;
-  background: var(--line);
-}
-
-.item__text {
+.rcard__top {
+  position: relative;
   display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.item strong {
-  font-family: var(--serif);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.item__desc {
-  color: var(--ink-soft);
-  font-size: 15px;
+  place-items: center;
+  aspect-ratio: 5 / 4;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.08) 0 10px, transparent 10px 20px),
+    var(--tint);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.item__meta {
+.rcard__top img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rcard__mono {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 84px;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.92);
+  text-shadow: 0 3px 0 rgb(0 0 0 / 0.12);
+  transform: translateY(4px);
+}
+
+.rcard__time {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.35);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+}
+
+.rcard__body {
+  display: grid;
+  gap: 4px;
+  padding: 10px 4px 12px;
+}
+
+.rcard__body strong {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.rcard__meta {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .empty {
