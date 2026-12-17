@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <rect width="180" height="180" rx="40" fill="#c4452b"/>
+  <!-- bowl -->
+  <path d="M32 92h116c0 32-26 56-58 56S32 124 32 92z" fill="#f7f3ec"/>
+  <rect x="26" y="86" width="128" height="10" rx="5" fill="#f7f3ec"/>
+  <!-- steam -->
+  <path d="M68 70c-8-10 8-16 0-28M90 70c-8-10 8-16 0-28M112 70c-8-10 8-16 0-28" fill="none" stroke="#f7f3ec" stroke-width="7" stroke-linecap="round"/>
+  <!-- basil leaf -->
+  <path d="M104 112c10-14 28-14 34-10c-4 12-20 20-34 10z" fill="#4d7a3a"/>
+</svg>

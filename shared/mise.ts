@@ -51,8 +51,19 @@ export interface Recipe {
 
 export interface MiseState {
   role: MiseRole
+  /** Bumped on every change, so polls can ask "anything new since N?" */
+  version: number
   recipes: Recipe[]
 }
+
+/** GET /api/mise?since=N answers this when nothing changed. */
+export interface MiseUnchanged {
+  role: MiseRole
+  version: number
+  unchanged: true
+}
+
+export type MiseResponse = MiseState | MiseUnchanged
 
 /** The editable parts of a recipe, as the form sends them. All optional on update. */
 export type RecipeFields = Partial<
@@ -331,3 +342,112 @@ export function formatIngredient(ing: Ingredient, from: number | null = null, se
   const line = [amount, ing.item].filter(Boolean).join(' ')
   return ing.note ? `${line}, ${ing.note}` : line
 }
+
+// ---------------------------------------------------------------------------
+// Text <-> ingredients and steps, for the edit form and for pasted recipes.
+
+const FRACTION_CHARS = '¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞'
+const NUM = `(?:\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+\\s*[${FRACTION_CHARS}]|\\d+(?:\\.\\d+)?|\\.\\d+|[${FRACTION_CHARS}])`
+const QTY_RE = new RegExp(`^${NUM}(?:\\s*(?:-|–|to)\\s*${NUM})?`)
+
+const UNITS = new Set([
+  'cup', 'cups', 'c', 'tbsp', 'tbsps', 'tbs', 'tbl', 'tablespoon', 'tablespoons', 't', 'tsp', 'tsps',
+  'teaspoon', 'teaspoons', 'oz', 'ounce', 'ounces', 'lb', 'lbs', 'pound', 'pounds', 'g', 'gram', 'grams',
+  'kg', 'kilogram', 'kilograms', 'ml', 'milliliter', 'milliliters', 'l', 'liter', 'liters', 'litre', 'litres',
+  'qt', 'quart', 'quarts', 'pt', 'pint', 'pints', 'gal', 'gallon', 'gallons', 'pinch', 'pinches', 'dash',
+  'dashes', 'splash', 'handful', 'handfuls', 'clove', 'cloves', 'can', 'cans', 'jar', 'jars', 'package',
+  'packages', 'pkg', 'stick', 'sticks', 'slice', 'slices', 'bunch', 'bunches', 'sprig', 'sprigs', 'head',
+  'heads', 'piece', 'pieces', 'large', 'medium', 'small',
+])
+const TWO_WORD_UNITS = new Set(['fl oz', 'fluid ounce', 'fluid ounces'])
+/** Units that make sense with no number in front: "pinch of salt". */
+const BARE_UNITS = new Set(['pinch', 'dash', 'splash', 'handful'])
+
+/** "1 1/2 cups flour, sifted" -> { qty: 1.5, unit: 'cups', item: 'flour', note: 'sifted' } */
+export function parseIngredientLine(line: string, group = ''): Ingredient | null {
+  let rest = line.trim().replace(/^(?:[-*•▢□☐]|\[ ?\])\s*/, '')
+  if (!rest) return null
+
+  let qty: number | null = null
+  const qtyMatch = rest.match(QTY_RE)
+  if (qtyMatch) {
+    qty = parseQuantity(qtyMatch[0])
+    rest = rest.slice(qtyMatch[0].length).trim()
+  }
+
+  let unit = ''
+  const words = rest.split(/\s+/)
+  const two = words.slice(0, 2).join(' ').toLowerCase().replace(/\.$/, '')
+  const one = (words[0] ?? '').toLowerCase().replace(/\.$/, '')
+  if (words.length > 2 && TWO_WORD_UNITS.has(two)) {
+    unit = words.slice(0, 2).join(' ')
+    rest = words.slice(2).join(' ')
+  } else if (words.length > 1 && UNITS.has(one) && (qty !== null || BARE_UNITS.has(one))) {
+    unit = words[0]!.replace(/\.$/, '')
+    rest = words.slice(1).join(' ')
+  }
+  rest = rest.replace(/^of\s+/i, '')
+
+  // The note is whatever follows the first comma that isn't inside parentheses.
+  let depth = 0
+  let cut = -1
+  for (let i = 0; i < rest.length; i++) {
+    const ch = rest[i]
+    if (ch === '(') depth++
+    else if (ch === ')') depth = Math.max(0, depth - 1)
+    else if (ch === ',' && depth === 0) {
+      cut = i
+      break
+    }
+  }
+  const item = (cut < 0 ? rest : rest.slice(0, cut)).trim()
+  const note = cut < 0 ? '' : rest.slice(cut + 1).trim()
+  if (!item) return null
+  return cleanIngredient({ qty, unit, item, note, group })
+}
+
+/**
+ * One ingredient per line. A line ending in ":" (or starting with "#") starts a
+ * group, e.g. "For the sauce:". Blank lines are ignored.
+ */
+export function parseIngredientText(text: string): Ingredient[] {
+  const out: Ingredient[] = []
+  let group = ''
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    if (!line) continue
+    const heading = line.match(/^#+\s*(.+?)\s*:?$/) ?? line.match(/^([^,]{1,60}):$/)
+    if (heading) {
+      group = cleanText(heading[1], 60) ?? ''
+      continue
+    }
+    const ingredient = parseIngredientLine(line, group)
+    if (ingredient) out.push(ingredient)
+  }
+  return out
+}
+
+export function ingredientsToText(list: Ingredient[]): string {
+  const lines: string[] = []
+  let group = ''
+  for (const ing of list) {
+    if (ing.group !== group) {
+      group = ing.group
+      if (group) lines.push(`${lines.length ? '\n' : ''}${group}:`)
+    }
+    lines.push(formatIngredient(ing))
+  }
+  return lines.join('\n')
+}
+
+/** Steps separated by blank lines (or one per line if there are none). Strips "1." / "Step 1:" numbering. */
+export function parseStepsText(text: string): string[] {
+  const normalized = text.replace(/\r\n?/g, '\n').trim()
+  if (!normalized) return []
+  const chunks = /\n\s*\n/.test(normalized) ? normalized.split(/\n\s*\n/) : normalized.split('\n')
+  return chunks
+    .map((chunk) => chunk.trim().replace(/^(?:step\s*)?\d+\s*[.):-]\s*/i, '').trim())
+    .filter(Boolean)
+}
+
+export const stepsToText = (steps: string[]) => steps.join('\n\n')

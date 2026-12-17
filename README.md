@@ -26,6 +26,10 @@ api/dibs.ts                Vercel function backing /dibs (Upstash Redis)
 shared/dibs.ts             types + validation shared by the API and the page
 dibs/index.html            /dibs entry (third Vite page)
 src/dibs/                  Dibs app: DibsApp.vue, useDibs.ts, api.ts
+api/mise.ts                Vercel function backing /mise (Upstash Redis)
+shared/mise.ts             recipe types, validation, scaling and parsing
+mise/index.html            /mise entry
+src/mise/                  Mise app: MiseApp.vue, RecipeView.vue, RecipeForm.vue, useMise.ts, api.ts
 scripts/seed-dibs.mjs      one-time import of starter lists (data file is gitignored)
 api/_preview.ts            finds a product photo from a gift link (og:image / JSON-LD)
 scripts/fill-dibs-images.mjs  backfills photos for gifts that don't have one
@@ -105,6 +109,29 @@ Edit pill there; any name in the list can be tapped to rename, change size, or r
 - `shared/bowlathon.ts`: types + validation
 - Uses the same Upstash Redis store as Shopper and Dibs (no new env vars).
 - To remove an entry, delete its field from the hash in the Upstash console.
+
+## Mise (/mise/)
+
+The family recipe box, built for a phone propped up in the kitchen. Search by
+name or ingredient, filter by tags, scale servings (amounts print as kitchen
+fractions), tick off ingredients and steps as you go, and keep the screen awake
+while cooking. Same sync model as Shopper and Dibs, with a version counter so
+polls skip the download when nothing changed.
+
+- `api/mise.ts`: Vercel function (`GET ?since=N` state, `POST { op, ... }` add/update/remove)
+- `shared/mise.ts`: recipe types, validation, quantity parsing and scaling, ingredient text parsing
+- `src/mise/`: MiseApp.vue (list, unlock, routes), RecipeView.vue (cook view), RecipeForm.vue, useMise.ts, api.ts
+- Data: one Redis hash `mise:recipes` plus a `mise:version` counter, in the same Upstash store
+
+Two passphrases give two roles: editors can add and change recipes, viewers can
+only read. Ingredients are typed one per line ("1 1/2 cups flour, sifted"); a line
+ending in ":" starts a section.
+
+### One-time setup
+
+1. Uses the same Upstash Redis store as Shopper (no new storage needed).
+2. **Settings → Environment Variables**: add `MISE_EDIT_PASSPHRASE` and `MISE_VIEW_PASSPHRASE` (Production + Preview).
+3. Redeploy.
 
 ## Deployment
 
