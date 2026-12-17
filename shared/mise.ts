@@ -25,6 +25,8 @@ export interface Ingredient {
 export interface Recipe {
   id: string
   title: string
+  /** Optional short intro shown under the title, or '' */
+  description: string
   /** Lowercased, unique, sorted: ["baking", "dessert"] */
   tags: string[]
   /** Servings the quantities are written for, or null if unknown (scaling is then off) */
@@ -57,6 +59,7 @@ export type RecipeFields = Partial<
   Pick<
     Recipe,
     | 'title'
+    | 'description'
     | 'tags'
     | 'servings'
     | 'prepMinutes'
@@ -174,6 +177,11 @@ export function cleanRecipeFields(input: RecipeFields): RecipeFields | string {
     if (!title) return 'Give the recipe a name'
     out.title = title
   }
+  if (input.description !== undefined) {
+    const description = cleanMultiline(input.description, 1000)
+    if (description === null) return 'Description is too long'
+    out.description = description
+  }
   if (input.tags !== undefined) {
     const tags = cleanTags(input.tags)
     if (!tags) return `Tags must be short, up to ${MAX_TAGS}`
@@ -241,6 +249,7 @@ export function newRecipe(id: string, by: string, fields: RecipeFields, now = Da
   return {
     id,
     title: fields.title ?? '',
+    description: fields.description ?? '',
     tags: fields.tags ?? [],
     servings: fields.servings ?? null,
     prepMinutes: fields.prepMinutes ?? null,
