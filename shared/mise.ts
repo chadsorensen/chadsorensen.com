@@ -49,11 +49,26 @@ export interface Recipe {
   updatedBy: string
 }
 
+/** A recipe put on a day of the meal plan. */
+export interface PlanEntry {
+  id: string
+  /** YYYY-MM-DD, in the cook's own time zone */
+  date: string
+  recipeId: string
+  /** Servings to cook, or null for the recipe's own amount */
+  servings: number | null
+  by: string
+  createdAt: number
+}
+
 export interface MiseState {
   role: MiseRole
   /** Bumped on every change, so polls can ask "anything new since N?" */
   version: number
   recipes: Recipe[]
+  plan: PlanEntry[]
+  /** Only on the answer to a sendToShopper call */
+  shopper?: { added: string[]; skipped: string[] }
 }
 
 /** GET /api/mise?since=N answers this when nothing changed. */
@@ -88,11 +103,19 @@ export type MiseMutation =
   | ({ op: 'addRecipe'; id: string; by: string } & RecipeFields)
   | ({ op: 'updateRecipe'; id: string; by: string } & RecipeFields)
   | { op: 'removeRecipe'; id: string }
+  | { op: 'addPlan'; id: string; date: string; recipeId: string; servings: number | null; by: string }
+  | { op: 'updatePlan'; id: string; date?: string; servings?: number | null }
+  | { op: 'removePlan'; id: string }
+  /** Adds lines to the Shopper grocery list, skipping ones already on it. */
+  | { op: 'sendToShopper'; titles: string[] }
 
 export const MAX_RECIPES = 2000
 export const MAX_TAGS = 20
 export const MAX_INGREDIENTS = 100
 export const MAX_STEPS = 60
+export const MAX_PLAN = 300
+/** Plan entries older than this many days are dropped. */
+export const PLAN_KEEP_DAYS = 21
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -116,6 +139,18 @@ export function cleanMultiline(value: unknown, max: number): string | null {
     .replace(/\n{3,}/g, '\n\n')
     .trim()
   return text.length <= max ? text : null
+}
+
+export function cleanDate(value: unknown): string | null {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
+    ? value
+    : null
+}
+
+/** Servings for a plan entry: a whole number 1–500, or null. undefined if invalid. */
+export function cleanServings(value: unknown): number | null | undefined {
+  if (value === null || value === undefined || value === '') return null
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 500 ? value : undefined
 }
 
 export const cleanTitle = (value: unknown) => {

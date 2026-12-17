@@ -41,3 +41,35 @@ export function tintFor(title: string): string {
 }
 
 export const initialOf = (title: string) => title.trim().charAt(0).toUpperCase() || '·'
+
+/* ---------- Dates (local time, as YYYY-MM-DD) ---------- */
+
+export function isoDay(date = new Date()): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export function addDays(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+  return isoDay(new Date(y, m - 1, d + days))
+}
+
+/** "Today", "Tomorrow", or "Fri, Dec 19". */
+export function dayLabel(iso: string, today = isoDay()): string {
+  if (iso === today) return 'Today'
+  if (iso === addDays(today, 1)) return 'Tomorrow'
+  if (iso === addDays(today, -1)) return 'Yesterday'
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
+export const shortDay = (iso: string, today = isoDay()) => {
+  if (iso === today) return 'Today'
+  if (iso === addDays(today, 1)) return 'Tmrw'
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short' })
+}
+
+export const dayNumber = (iso: string) => Number(iso.slice(8, 10))

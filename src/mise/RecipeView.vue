@@ -1,10 +1,27 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { formatQuantity, scaleQuantity, type Ingredient, type Recipe } from '../../shared/mise'
-import { hostOf, initialOf, minutesLabel, tintFor } from './format'
+import { addDays, dayLabel, hostOf, initialOf, isoDay, minutesLabel, shortDay, dayNumber, tintFor } from './format'
+import Sheet from './Sheet.vue'
 
-const props = defineProps<{ recipe: Recipe; editable: boolean }>()
-const emit = defineEmits<{ edit: []; tag: [tag: string] }>()
+const props = defineProps<{ recipe: Recipe; editable: boolean; plannedOn: string[] }>()
+const emit = defineEmits<{
+  edit: []
+  tag: [tag: string]
+  plan: [date: string, servings: number | null]
+  shop: [servings: number | null]
+}>()
+
+/* ---------- Plan it / shop for it ---------- */
+const today = isoDay()
+const nextDays = Array.from({ length: 7 }, (_, i) => addDays(today, i))
+const choosingDay = ref(false)
+const currentServings = () => (props.recipe.servings ? servings.value : null)
+function planOn(date: string) {
+  emit('plan', date, currentServings())
+  choosingDay.value = false
+}
+const upcoming = computed(() => props.plannedOn.filter((d) => d >= today).map((d) => dayLabel(d, today)))
 
 /* ---------- Scaling ---------- */
 const servings = ref(props.recipe.servings ?? 1)
@@ -114,6 +131,16 @@ const updated = computed(() =>
       </button>
     </div>
 
+    <div class="actions">
+      <button v-if="editable" type="button" class="action" @click="choosingDay = true">
+        <span aria-hidden="true">📅</span> Plan it
+      </button>
+      <button type="button" class="action" @click="emit('shop', currentServings())">
+        <span aria-hidden="true">🛒</span> Shop for this
+      </button>
+      <span v-if="upcoming.length" class="onplan">On the plan: {{ upcoming.join(', ') }}</span>
+    </div>
+
     <div class="tools">
       <div v-if="recipe.servings" class="stepper" role="group" aria-label="Servings">
         <button type="button" aria-label="Fewer servings" :disabled="servings <= 1" @click="step(-1)">−</button>
@@ -196,6 +223,15 @@ const updated = computed(() =>
       </p>
       <p>Updated {{ updated }}<template v-if="recipe.updatedBy"> by {{ recipe.updatedBy }}</template></p>
     </footer>
+    <Sheet v-if="choosingDay" title="Cook it when?" @close="choosingDay = false">
+      <p v-if="recipe.servings" class="sheet-note">For {{ servings }} {{ servings === 1 ? 'serving' : 'servings' }}.</p>
+      <div class="daygrid">
+        <button v-for="d in nextDays" :key="d" type="button" class="daybtn" @click="planOn(d)">
+          <small>{{ shortDay(d, today) }}</small>
+          <strong>{{ dayNumber(d) }}</strong>
+        </button>
+      </div>
+    </Sheet>
   </article>
 </template>
 
@@ -308,6 +344,75 @@ const updated = computed(() =>
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--tint);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.onplan {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sheet-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.daygrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.daybtn {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.daybtn small {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.daybtn strong {
+  font-family: var(--serif);
+  font-size: 24px;
+}
+
+.daybtn:first-child {
+  border-color: var(--tint);
 }
 
 .tools {

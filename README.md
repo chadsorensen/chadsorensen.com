@@ -121,7 +121,12 @@ polls skip the download when nothing changed.
 - `api/mise.ts`: Vercel function (`GET ?since=N` state, `POST { op, ... }` add/update/remove)
 - `shared/mise.ts`: recipe types, validation, quantity parsing and scaling, ingredient text parsing
 - `src/mise/`: MiseApp.vue (list, unlock, routes), RecipeView.vue (cook view), RecipeForm.vue, useMise.ts, api.ts
-- Data: one Redis hash `mise:recipes` plus a `mise:version` counter, in the same Upstash store
+- Data: Redis hashes `mise:recipes` and `mise:plan` plus a `mise:version` counter, in the same Upstash store
+
+Meal plan (`#/plan`): put recipes on the next 7 days (from a recipe's **Plan it** or the plan page).
+**Shop for the week** / **Shop for this** combines and scales the ingredients, starts pantry staples
+unticked, rounds whole items up, and writes the rest straight into Shopper's `shopper:items` hash
+(skipping anything already on the list). Plan entries older than 21 days are dropped.
 
 Two passphrases give two roles: editors can add and change recipes, viewers can
 only read. Ingredients are typed one per line ("1 1/2 cups flour, sifted"); a line

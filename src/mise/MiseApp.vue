@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { canEdit, type Recipe, type RecipeFields } from '../../shared/mise'
-import { fold, initialOf, minutesLabel, tintFor } from './format'
+import { fold, initialOf, isoDay, minutesLabel, tintFor } from './format'
+import PlanView from './PlanView.vue'
+import ShoppingSheet from './ShoppingSheet.vue'
+import type { ShopEntry } from './shopping'
 import RecipeForm from './RecipeForm.vue'
 import RecipeView from './RecipeView.vue'
 import { useMise } from './useMise'
@@ -15,16 +18,33 @@ function say(message: string) {
   toastTimer = setTimeout(() => (toast.value = ''), 4000)
 }
 
-const { recipes, role, sync, wrongPassphrase, me, save, remove, unlock, lock, rename } = useMise(say)
+const {
+  recipes,
+  plan,
+  role,
+  sync,
+  wrongPassphrase,
+  me,
+  save,
+  remove,
+  planRecipe,
+  updatePlan,
+  unplan,
+  sendToShopper,
+  unlock,
+  lock,
+  rename,
+} = useMise(say)
 const editor = computed(() => canEdit(role.value))
 
 /* ---------- Routes: #/  #/r/<id>  #/r/<id>/edit  #/new ---------- */
-type Route = { name: 'list' } | { name: 'recipe' | 'edit'; id: string } | { name: 'new' }
+type Route = { name: 'list' } | { name: 'recipe' | 'edit'; id: string } | { name: 'new' } | { name: 'plan' }
 
 function parse(hash: string): Route {
   const m = hash.match(/^#\/r\/([0-9a-f-]{36})(\/edit)?$/i)
   if (m) return { name: m[2] ? 'edit' : 'recipe', id: m[1]! }
   if (hash === '#/new') return { name: 'new' }
+  if (hash === '#/plan') return { name: 'plan' }
   return { name: 'list' }
 }
 
@@ -106,6 +126,29 @@ const greeting = computed(() => {
   return me.value ? `${part}, ${me.value}` : part
 })
 
+/* ---------- Meal plan + shopping ---------- */
+const today = isoDay()
+const tonight = computed(() =>
+  plan.value
+    .filter((e) => e.date === today)
+    .map((e) => recipes.value.find((r) => r.id === e.recipeId))
+    .filter((r): r is Recipe => !!r),
+)
+const upcomingCount = computed(() => plan.value.filter((e) => e.date >= today).length)
+const plannedOn = computed(() =>
+  current.value ? plan.value.filter((e) => e.recipeId === current.value!.id).map((e) => e.date) : [],
+)
+
+const shopping = ref<{ title: string; entries: ShopEntry[] } | null>(null)
+function shopFor(recipe: Recipe, servings: number | null) {
+  shopping.value = { title: `Shop for ${recipe.title}`, entries: [{ recipe, servings }] }
+}
+
+function planIt(recipe: Recipe, date: string, servings: number | null) {
+  planRecipe(recipe.id, date, servings)
+  say(`Planned ${recipe.title}`)
+}
+
 /* ---------- Unlock ---------- */
 const passphrase = ref('')
 const nameInput = ref(me.value)
@@ -169,8 +212,30 @@ function cancelEdit() {
     <template v-else>
       <!-- Recipe -->
       <main v-if="route.name === 'recipe'" class="pad">
-        <RecipeView v-if="current" :recipe="current" :editable="editor" @edit="go(`#/r/${current.id}/edit`)" @tag="showTag" />
+        <RecipeView
+          v-if="current"
+          :recipe="current"
+          :editable="editor"
+          :planned-on="plannedOn"
+          @edit="go(`#/r/${current.id}/edit`)"
+          @tag="showTag"
+          @plan="(date, servings) => planIt(current!, date, servings)"
+          @shop="(servings) => shopFor(current!, servings)"
+        />
         <p v-else class="empty">{{ sync === 'syncing' ? 'Loading…' : 'That recipe is gone.' }} <a href="#/">Back to recipes</a></p>
+      </main>
+
+      <!-- Meal plan -->
+      <main v-else-if="route.name === 'plan'" class="pad">
+        <PlanView
+          :recipes="recipes"
+          :plan="plan"
+          :editable="editor"
+          :plan-recipe="planRecipe"
+          :update-plan="updatePlan"
+          :unplan="unplan"
+          @shop="(title, entries) => (shopping = { title, entries })"
+        />
       </main>
 
       <!-- Add / edit -->
@@ -209,6 +274,15 @@ function cancelEdit() {
           <input v-model="query" type="search" placeholder="What are we making?" enterkeyhint="search" />
         </div>
 
+        <a href="#/plan" class="week">
+          <span class="week__label">This week</span>
+          <span v-if="tonight.length" class="week__tonight">
+            Tonight: <strong>{{ tonight.map((r) => r.title).join(' & ') }}</strong>
+          </span>
+          <span v-else-if="upcomingCount" class="week__tonight">{{ upcomingCount }} meals planned</span>
+          <span v-else class="week__tonight">Plan some meals →</span>
+        </a>
+
         <p v-if="activeTags.length" class="filter">
           Tagged <strong>{{ activeTags.join(' + ') }}</strong>
           <button type="button" class="linkbtn" @click="activeTags = []">Show all</button>
@@ -245,6 +319,15 @@ function cancelEdit() {
         <a v-if="editor && recipes.length" href="#/new" class="fab" aria-label="Add a recipe">+</a>
       </main>
     </template>
+
+    <ShoppingSheet
+      v-if="shopping"
+      :title="shopping.title"
+      :entries="shopping.entries"
+      :editable="editor"
+      :send="sendToShopper"
+      @close="shopping = null"
+    />
 
     <div v-if="toast" class="toast" role="status">{{ toast }}</div>
   </div>
@@ -494,6 +577,36 @@ body {
   color: var(--ink);
   font: inherit;
   font-size: 16px;
+}
+
+.week {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 6px 0 8px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  text-decoration: none;
+  transform: rotate(-0.5deg);
+  box-shadow: 0 10px 22px -14px rgb(0 0 0 / 0.5);
+}
+
+.week__label {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.week__tonight {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  opacity: 0.85;
 }
 
 .filter {
