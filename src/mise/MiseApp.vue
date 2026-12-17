@@ -117,9 +117,6 @@ function showTag(tag: string) {
 
 const totalTime = (r: Recipe) => (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0)
 
-/** A slight, stable tilt so the cards look set down by hand. */
-const tilt = (i: number) => `${[-0.8, 0.6, -0.4, 0.9, -0.6, 0.3][i % 6]}deg`
-
 const greeting = computed(() => {
   const h = new Date().getHours()
   const part = h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
@@ -299,7 +296,7 @@ function cancelEdit() {
         </p>
 
         <ul v-else class="cards">
-          <li v-for="(r, i) in filtered" :key="r.id" :style="{ '--tint': tintFor(r.title), '--tilt': tilt(i) }">
+          <li v-for="r in filtered" :key="r.id" :style="{ '--tint': tintFor(r.title) }">
             <a :href="`#/r/${r.id}`" class="rcard">
               <span class="rcard__top">
                 <img v-if="r.image" :src="r.image" alt="" loading="lazy" referrerpolicy="no-referrer" />
@@ -589,7 +586,6 @@ body {
   background: var(--ink);
   color: var(--bg);
   text-decoration: none;
-  transform: rotate(-0.5deg);
   box-shadow: 0 10px 22px -14px rgb(0 0 0 / 0.5);
 }
 
@@ -628,21 +624,6 @@ body {
   gap: 20px 14px;
 }
 
-.cards li {
-  transform: rotate(var(--tilt));
-  transition: transform 0.2s ease;
-}
-
-.cards li:active {
-  transform: rotate(0deg) scale(0.98);
-}
-
-@media (hover: hover) {
-  .cards li:hover {
-    transform: rotate(0deg) translateY(-3px);
-  }
-}
-
 .rcard {
   display: flex;
   flex-direction: column;
@@ -653,9 +634,14 @@ body {
   background: var(--surface);
   color: inherit;
   text-decoration: none;
-  box-shadow:
-    0 1px 0 var(--line),
-    0 12px 24px -14px rgb(60 40 20 / 0.45);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px rgb(60 40 20 / 0.08);
+  transition: box-shadow 0.15s ease;
+}
+
+.rcard:hover,
+.rcard:focus-visible {
+  box-shadow: 0 4px 14px rgb(60 40 20 / 0.14);
 }
 
 .rcard__top {

@@ -542,7 +542,6 @@ const updated = computed(() =>
   box-shadow:
     0 1px 0 var(--line),
     0 14px 26px -16px rgb(60 40 20 / 0.45);
-  transform: rotate(-0.4deg);
 }
 
 /* the red margin line of an index card */
