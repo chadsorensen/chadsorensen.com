@@ -21,12 +21,19 @@ if (!PASS || PASS === '[SENSITIVE]') {
   process.exit(1)
 }
 
-async function api(body) {
-  const response = await fetch(`${BASE}/api/mise`, {
+async function api(body, url = `${BASE}/api/mise`, hops = 0) {
+  const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: { Authorization: `Bearer ${PASS}`, ...(body && { 'Content-Type': 'application/json' }) },
     body: body && JSON.stringify(body),
+    // fetch drops the Authorization header when it follows a redirect to another
+    // host (chadsorensen.com -> www.), so follow redirects by hand.
+    redirect: 'manual',
   })
+  const location = response.headers.get('location')
+  if (response.status >= 300 && response.status < 400 && location && hops < 3) {
+    return api(body, new URL(location, url).href, hops + 1)
+  }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(`${response.status} ${data.error ?? response.statusText}`)
   return data
