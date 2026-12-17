@@ -132,6 +132,8 @@ ending in ":" starts a section.
 1. Uses the same Upstash Redis store as Shopper (no new storage needed).
 2. **Settings → Environment Variables**: add `MISE_EDIT_PASSPHRASE` and `MISE_VIEW_PASSPHRASE` (Production + Preview).
 3. Redeploy.
+4. Optional, load recipes from `scripts/mise-seed.jsonl` (gitignored; skips titles already there):
+   `npx vercel env pull .env.local && node --env-file=.env.local scripts/seed-mise.mjs`
 
 ## Deployment
 

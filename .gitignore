@@ -24,3 +24,6 @@ scripts/dibs-seed.json
 
 # Bowl-a-thon design references (large source art; only header.webp ships)
 boxing-day-bowl-a-thon/assets/*.png
+
+# Mise recipe import (personal recipes; keep out of the repo)
+scripts/mise-seed.jsonl
